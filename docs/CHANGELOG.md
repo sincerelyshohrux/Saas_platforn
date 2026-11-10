@@ -1,0 +1,154 @@
+# Changelog
+
+## Phase 5 — Orders (2026-11-10)
+
+Backend
+- `orders` app: `Order` (per-shop gapless number via `OrderCounter`, locked last), `OrderItem` (code/name/unit/price/cost snapshots, bonus lines at price 0), `OrderReturn` + `OrderReturnItem`; stock movements, debt entries and bonus applications now link to their order/return.
+- Create (atomic, idempotent): customer → products → bonus rules → counter lock order; stock checked for main + bonus together with every shortage listed; SALE/BONUS movements, SALE + PAYMENT entries, previous/new balance, `last_order_at`, audit.
+- Preview (no writes), edit of `new` orders (reverse + re-apply, same number, payment change as PAYMENT/REFUND), status flow new → confirmed → delivered and cancel (stock back, SALE_REVERSAL, bonus budget released, payment kept as advance).
+- Returns of delivered orders: partial per line, excess bonus recomputed from the sale-time tiers and either brought back or charged at the line price; RETURN entry, budget released (`released_qty`).
+- A5 PDF receipt (reportlab, Uzbek-capable TTF, bonus lines, previous/new balance, "Fiskal chek emas").
+- Agents create orders and see only their own; `/orders/live/` polling; customer summary now shows orders, revenue, profit and monthly figures; `/customers/{id}/orders/`.
+- 532 backend tests (was 495), incl. last-unit race, gapless numbers under concurrency and a random create/edit/cancel/return ledger invariant.
+
+Frontend
+- Orders list (search by №/name/phone, status, dates) with detail window: items with bonus, balances, returns, confirm / delivered / cancel, edit, return, PDF receipt.
+- New/edit order page: customer search with balance, product autocomplete, live server preview (bonus per line, stock shortage), "To'liq to'lash" / "Nasiyaga", previous and new balance, success panel with receipt.
+- Return window with excess-bonus choice (bring back / pay) and live credit.
+- Customer card: real order figures, orders tab, "Yangi buyurtma" for this customer; dashboard order queue.
+- uz / ru / en; 152 frontend tests.
+
+## Phase 4.1 — Easy bonuses and subscription discounts (2026-11-10)
+
+QA round (browser, super admin + shop admin)
+- Prices like "12.500" / "1,250,000" are accepted as thousands (tiyin precision unchanged).
+- Product name/code character rules (API, import, form).
+- Product import dialog lists every row that was NOT added, with the reason.
+- Fixes: categories created by an import now appear without reload; pricing "saved" message; percent shown as "12,5%"; no "−0" discount line.
+
+Backend
+- Product categories: `catalog.Category` (unique name per shop, case-insensitive), `Product.category`; `/categories/` (staff read, admin write; delete refused while a bonus rule uses it), product `category_id` on create/patch, `?category=<id>|none` filter, `POST /products/bulk-category/`; product import reads a "Kategoriya" column and creates missing categories.
+- Bonus rules can target a category. Precedence: product rule → category rule → global rule (`exclude_from_global_bonus` only affects global rules). Category budgets are shared across the category's products in one order. Engine still at 100% coverage.
+- `POST /bonuses/rules/bulk/`: many products / one category / all products × up to 10 tiers, optional budget and period, skip or replace existing rules — one transaction.
+- `POST /bonuses/rules/import/`: Excel/CSV rule import (Kod, Nechta olsa, Bonus, Takroriy, Budjet), per-row errors, replaces same product+quantity.
+- Subscription pricing: `PlatformPricing` (monthly price, 3/6/12-month discounts), `GET/PATCH /admin/pricing/`; extending without an amount charges the discounted price; payments store list price and discount; new 6-month period; `POST /admin/shops/{id}/gift-days/` (free days, audited); `GET /shop/subscription/` for shop admins.
+- 477 backend tests (was 435).
+
+Frontend
+- Products: category filter, category in the form and table, "Kategoriyalar" manager, row checkboxes with a bulk bar (move to category, add bonus), "exclude from global bonus" switch.
+- Bonuses: "Ko'p mahsulotga" wizard (pick products with search/category filter and select-all, or a category, or all; tier editor with templates and live examples; budget, period, replace), Excel import with sample file and row errors, category scope in the rule form.
+- Super admin: Tariflar page (price + discounts with exact live preview), subscription modal shows the discount breakdown and adds gift days.
+- Shop admin Settings: subscription panel (end date, offers with savings, payment history).
+- uz / ru / en; 132 frontend tests (was 127).
+
+## Phase 4 — Bonuses (2026-11-10)
+
+Backend
+- `bonuses/engine.py`: pure "buy N, get M" engine — product rules override global ones, `exclude_from_global_bonus`, greedy tiers (repeatable or once), time windows, budgets shared across the products of one order in code order, partial budget grants (whole numbers for piece units), merged duplicate lines, fractional units. 100% test coverage.
+- `BonusRule` (budget, window, active/archived; partial unique per product/global `buy_qty`) and `BonusApplication` (rule snapshot).
+- Services: `plan_bonuses` (optional row locks), `commit_plan` (spends budget, auto-deactivates with audit `bonus_budget_exhausted`), `release_budget`, `simulate`, `report`; rule create/update/archive audited, used rules immutable, budget never below used.
+- API (shop admin): `/bonuses/rules/` list/create/patch/DELETE (= archive), `POST /bonuses/simulate/`, `GET /bonuses/report/?date_from&date_to`.
+- 435 backend tests (was 360), incl. concurrent orders against a shared budget on PostgreSQL.
+
+Frontend
+- Bonuses page (shop admin, menu "Savdo → Bonuslar"): KPIs, rules table with budget progress bar and "Budjet tugadi" badge, pause/activate, archive, current/archive filter and search.
+- Rule form: "Barcha mahsulotlar" / one product (autocomplete), buy and bonus quantity, repeat, budget, period (Tashkent time), live sentence + example; locked fields once a rule has been used.
+- Simulator (live, uses the real rules) and report by period.
+- uz / ru / en translations; 127 frontend tests (was 123).
+
+## Phase 3 — Customers (CRM) and debts (2026-11-09)
+
+Backend
+- `customers.Customer` (phone E.164, region, map location + accuracy, Telegram username, signed cached `balance`, last order, note, active flag) with trigram search.
+- `/customers/` list (search, `has_debt`, `has_advance`, `has_location`, `region`, `is_active`, exact `phone`, ordering), create (admin + agent), patch (admin), `summary/`, `debt-entries/` (cursor); `/map/customers/` (bbox, ≤ 5,000).
+- `debts.DebtEntry` append-only ledger with kinds SALE / PAYMENT / SALE_REVERSAL / RETURN / MANUAL_DEBT / MANUAL_PAYMENT / REFUND; `add_debt_entry` under a row lock.
+- `/debts/` debtors (largest first, last payment date), `/debts/advances/`, `/debts/stats/`, `POST /debts/entries/` (idempotent: debt, payment with advance, refund ≤ advance).
+- 360 backend tests (was 326), incl. concurrent payments on PostgreSQL and a random-sequence ledger invariant.
+
+Frontend
+- Customers page: KPIs (total debt, debtors, total advance, customers with advance), tabs All / Debtors / With advance, search, region and status filters, table and map view (pins coloured by balance).
+- Customer form with map location picker and duplicate-phone hint; agents get a reduced view without balances.
+- Customer detail: balance card, total paid, ledger with kinds and running balance, info panel with map link, edit, record debt, take payment (live "balance after" preview, explicit advance confirmation), refund from advance.
+- Debts page: debtors and advances with quick payment / refund.
+- uz / ru / en translations for everything new.
+
+## Phase 2.6 — Map location, strong passwords, three languages (2026-11-09)
+
+Backend
+- `StrongPasswordValidator` added to `AUTH_PASSWORD_VALIDATORS` (min length 10); reasons reported all at once.
+- `User.language` (uz/ru/en), `PATCH /auth/me/` (full name, language), `LocaleMiddleware` + `LANGUAGES`.
+- `GET/PATCH /shop/settings/` for shop staff (read) / shop admin (phone, region, address, coordinates), audited.
+- 326 backend tests (was 298).
+
+Frontend
+- `LocationPicker`: OpenStreetMap map, click or drag the pin, "My location" (GPS), paste a Google/Yandex/2GIS/OSM link or coordinates; warning outside Uzbekistan. Used in shop create/edit and shop Settings.
+- One-time password view: "Copy all" ready-to-send message (site, shop, username, password, note).
+- Settings page (super admin, shop admin, agent): profile + language, password change with live strength checklist, shop details with map (shop admin).
+- Forced first-login change uses the same strong-password form.
+- Russian and English translations of the whole UI, UZ/RU/EN switcher on sign-in and in the header, localized currency/units/dates.
+- Fix: language chosen on the sign-in page is kept after login.
+- 123 frontend tests (was 86).
+
+## Design system — "navy glass" (2026-11-09)
+
+- New theme tokens (dark navy default + light mode), glass cards, ambient glow backdrop.
+- App shell: floating sectioned sidebar with icons and a sliding active highlight, shop/brand block, search (⌘K quick navigation), dark-mode switch and user card with logout; greeting header with Tashkent date.
+- Restyled UI kit: buttons, inputs, selects, badges (with dots), alerts, modal, KPI `StatCard` (icon, delta badge, sparkline), `Segmented`, `PageHeader`/`Panel`.
+- Super admin home: KPI cards, "expiring subscriptions", "recently added shops", revenue chart placeholder.
+- Shop admin home: KPI cards, "needs attention" (low / out of stock) with one-click receive, placeholders for order queue, sales chart and sales sources.
+- Products: card (grid) view with image or gradient initials, alongside the table; KPI cards are clickable filters.
+- Login and message pages on the glass backdrop. Mobile: 2-column KPI grid, drawer sidebar, no horizontal scroll at 375 px.
+- 86 frontend tests (was 81).
+
+## Phase 2 — Catalog, import and stock (2026-11-09)
+
+Backend
+- `catalog`: `Product` (code unique per shop, price/cost, unit, cached stock, min_stock, images), `ImportJob`; `pg_trgm` search indexes.
+- Products API: list (search, `in_stock`, `low_stock`, `is_active`, ordering), create, patch (price changes audited), DELETE = deactivate, `search/` autocomplete (exact code → prefix → name), `stats/`, `image/` upload/delete. Agents: read-only, active only, no cost price.
+- Import: `.xlsx`/`.csv` (UTF-8/Windows-1251, `,`/`;`), header aliases uz/en/ru, title rows skipped, complete-row rule, duplicates (last wins), money formats, Celery task (eager in dev), job polling, injection-safe error CSV with BOM. 6 000 rows well under the time budget.
+- `inventory`: append-only `StockMovement`, `apply_stock_changes` (row locks, all shortages at once), `POST /stock/add/`, `POST /stock/adjust/` (idempotent), `GET /stock/movements/` (cursor).
+- 298 backend tests (was 198), incl. a real concurrent oversell test on PostgreSQL.
+
+Frontend
+- Products page: KPI strip (stock value at cost, units, out of stock, low stock), URL-synced search/filters/sort/pagination, stock level bars, create/edit modal with image upload, activate/deactivate.
+- Import dialog: drag & drop, upload progress, 2 s polling, stats, error CSV download, sample CSV.
+- Add stock with keyboard-first product autocomplete (debounced, no stale results, ↑ ↓ Enter, Esc closes only the list), adjust stock (signed, reason), idempotency keys.
+- Stock movements page with filters and "load more".
+- Fixes: import dialog stuck on "processing", post-login redirect into another role's area.
+- 81 frontend tests (was 73).
+
+## Phase 1 — Auth and shops (2026-11-09)
+
+Backend
+- Auth: `POST /auth/login/` (lockout per username+IP, per-IP throttle 20/min), `POST /auth/refresh/` (httpOnly cookie, rotation + blacklist), `POST /auth/logout/`, `GET /auth/me/`, `POST /auth/change-password/` (ends other sessions, returns a new token pair).
+- Super admin: `/admin/shops/` list/create/retrieve/patch (search, filters `is_active`/`region`/`subscription`, ordering), `reset-password`, `toggle-active`, `subscription` (+1m/+3m/+1y/unlimited with payment record), `map`; `/admin/subscription-payments/`.
+- `SubscriptionPayment` model; audit entries for shop create/update/block/unblock, subscription changes, password reset/change, lockouts.
+- `IsActiveAccount`: new `allow_shop_blocked` view flag. OpenAPI schema validates with no warnings.
+- 198 backend tests (was 121).
+
+Frontend
+- Login, forced password change, logout; guards for blocked shop / expired subscription / roles; `/` redirects by role.
+- Layouts with left sidebar, mobile drawer, dark mode, read-only banner for expired shop admins.
+- Super admin: home with KPI counts, Shops page (table, URL-synced search/filters/sort/pagination, create with one-time password, edit with read-only slug, reset password, block/unblock, subscription modal with new end date preview).
+- Shop admin / agent: placeholder home under `/shop`.
+- UI: Select, Pagination, ConfirmDialog, Alert, CopyButton, StatCard; modals now focus the first form field.
+- 73 frontend tests (was 57).
+
+## Phase 0 — Foundation (2026-11-09)
+
+Backend
+- Django 5.2 project: `config/settings/{base,dev,test,prod}.py`, Celery, ASGI/WSGI, health endpoint `GET /api/v1/health/`, OpenAPI at `/api/v1/docs/` (DEBUG only).
+- `core`: `TimeStampedModel`, `TenantModel`, UUIDv7, money/quantity helpers (`q2`, `m2`, `parse_money`, `validate_quantity`), uniform error handler, pagination (page + cursor), `IsActiveAccount` and role permissions, `TenantViewSetMixin`, `TenantJWTAuthentication` (user+shop in one query, `token_version`), `@idempotent` decorator + `IdempotencyRecord` + purge task.
+- `shops.Shop`, `accounts.User` (custom user model, role/shop DB constraints, case-insensitive username), `audit.AuditLog` + `record()` service.
+- 121 tests on PostgreSQL (including a real concurrent idempotency test).
+
+Frontend
+- Vite + React 19 + TypeScript strict, Tailwind 4 (class dark mode), React Router 8 (lazy routes), TanStack Query, i18n (uz).
+- API client with in-memory access token, httpOnly refresh cookie and single-flight refresh; session bootstrap before routes.
+- UI base: Button, Input (forwardRef), Modal (accessible), Badge, Spinner, Skeleton, EmptyState, ThemeToggle.
+- Utils: money (tiyin arithmetic), quantity, phone, date (Asia/Tashkent), blob download/open.
+- Pages: system status, 403, 404, blocked, subscription expired, route error.
+- 57 Vitest tests.
+
+Infra
+- `docker-compose.yml` (Postgres 16, Redis 7, MinIO; backend/worker/beat under the `app` profile), backend Dockerfile, GitHub Actions CI.

@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use semantic utilities (bg-surface, border-line, text-muted …) so the
+ * dark "navy glass" theme and the light theme are switched in one place.
+ */
+:root {
+  --app-bg: #eef2f9;
+  --surface: rgb(255 255 255 / 0.78);
+  --surface-strong: rgb(255 255 255 / 0.96);
+  --field: #ffffff;
+  --subtle: rgb(15 23 42 / 0.04);
+  --line: rgb(15 23 42 / 0.09);
+  --line-strong: rgb(15 23 42 / 0.16);
+  --fg: #0b1220;
+  --muted: #5b6577;
+  --faint: #8a93a3;
+  --glow-a: rgb(59 130 246 / 0.18);
+  --glow-b: rgb(245 158 11 / 0.1);
+  --glow-c: rgb(20 184 166 / 0.1);
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  color-scheme: light;
+}
+
+.dark {
+  --app-bg: #05080f;
+  --surface: rgb(17 24 39 / 0.62);
+  --surface-strong: rgb(13 19 32 / 0.96);
+  --field: rgb(255 255 255 / 0.04);
+  --subtle: rgb(255 255 255 / 0.05);
+  --line: rgb(148 163 184 / 0.13);
+  --line-strong: rgb(148 163 184 / 0.24);
+  --fg: #e6ebf4;
+  --muted: #94a0b4;
+  --faint: #66718a;
+  --glow-a: rgb(37 99 235 / 0.34);
+  --glow-b: rgb(217 119 6 / 0.2);
+  --glow-c: rgb(13 148 136 / 0.22);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 20px 40px -24px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-app: var(--app-bg);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-field: var(--field);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+}
+
+@theme {
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-300: #8cb8ff;
+  --color-brand-400: #5b9aff;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--app-bg);
+    color: var(--fg);
+    @apply antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  ::selection {
+    background: rgb(59 130 246 / 0.3);
+  }
+}
+
+@layer components {
+  /* Glass card used for every panel. */
+  .card {
+    @apply rounded-2xl border border-line bg-surface backdrop-blur-xl;
+    box-shadow: var(--shadow);
+  }
+  .table-head {
+    @apply border-b border-line text-xs font-medium tracking-wide text-muted uppercase;
+  }
+  .table-row {
+    @apply transition-colors hover:bg-subtle;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Leaflet: dark tiles in dark mode, theme-aware controls. */
+.dark .location-map .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6);
+}
+.location-map .leaflet-container {
+  background: var(--subtle);
+  font: inherit;
+}
+.dark .location-map .leaflet-control-zoom a,
+.dark .location-map .leaflet-control-attribution {
+  background: var(--surface-strong);
+  color: var(--muted);
+  border-color: var(--line);
+}

@@ -1,0 +1,9 @@
+-r base.txt
+pytest==9.2.0
+pytest-django==4.14.0
+pytest-xdist==3.8.0
+factory_boy==3.3.3
+time-machine==3.6.0
+coverage==7.17.2
+ruff==0.17.4
+pdfplumber==0.11.10
