@@ -17,3 +17,5 @@ CELERY_TASK_EAGER_PROPAGATES = True
 
 # Dev runs on plain http://localhost
 REFRESH_COOKIE_SECURE = False
+
+STATS_RECOMPUTE_ON_COMMIT = True

@@ -17,3 +17,6 @@ CELERY_TASK_EAGER_PROPAGATES = True
 REFRESH_COOKIE_SECURE = False
 
 LOGGING = {"version": 1, "disable_existing_loggers": False}
+
+# Tests call the pipeline explicitly (and one test enables this with override).
+STATS_RECOMPUTE_ON_COMMIT = False

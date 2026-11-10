@@ -53,7 +53,7 @@ def apply_stock_changes(shop_id, changes: list[StockChange], *, user=None, order
     product_ids = sorted({change.product_id for change in changes})
     products = {
         p.id: p
-        for p in Product.objects.select_for_update()
+        for p in Product.objects.select_for_update(no_key=True)
         .filter(shop_id=shop_id, id__in=product_ids)
         .order_by("id")
     }

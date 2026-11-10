@@ -45,7 +45,7 @@ def create_product(user, data: dict, request=None) -> Product:
 
 @transaction.atomic
 def update_product(product: Product, data: dict, user, request=None) -> Product:
-    product = Product.objects.select_for_update().get(pk=product.pk, shop_id=user.shop_id)
+    product = Product.objects.select_for_update(no_key=True).get(pk=product.pk, shop_id=user.shop_id)
     if "unit" in data and data["unit"] != product.unit:
         _check_unit_change(product, data["unit"])
     old = _snapshot(product)
@@ -66,7 +66,7 @@ def update_product(product: Product, data: dict, user, request=None) -> Product:
 
 @transaction.atomic
 def set_active(product: Product, active: bool, user, request=None) -> Product:
-    product = Product.objects.select_for_update().get(pk=product.pk, shop_id=user.shop_id)
+    product = Product.objects.select_for_update(no_key=True).get(pk=product.pk, shop_id=user.shop_id)
     if product.is_active != active:
         product.is_active = active
         product.save(update_fields=["is_active", "updated_at"])
@@ -264,7 +264,7 @@ def _apply_rows(job: ImportJob, rows: list[ParsedRow]) -> tuple[int, int, int]:
         batch = rows[start : start + BATCH_SIZE]
         existing = {
             p.code: p
-            for p in Product.objects.select_for_update().filter(
+            for p in Product.objects.select_for_update(no_key=True).filter(
                 shop_id=job.shop_id, code__in=[row.code for row in batch]
             )
         }

@@ -112,7 +112,7 @@ def load_rules(
         | Q(category_id__in=[c for c in category_ids if c is not None])
     )
     if lock:
-        queryset = queryset.select_for_update()
+        queryset = queryset.select_for_update(no_key=True)
     return list(queryset.order_by("id"))
 
 
@@ -201,7 +201,7 @@ def commit_plan(plan: BonusPlan, *, user=None, request=None, order=None) -> list
 @transaction.atomic
 def release_budget(shop_id, rule_id, quantity: Decimal) -> BonusRule:
     """Give budget back (order cancelled / bonus goods returned). Never re-activates the rule."""
-    rule = BonusRule.objects.select_for_update().get(shop_id=shop_id, id=rule_id)
+    rule = BonusRule.objects.select_for_update(no_key=True).get(shop_id=shop_id, id=rule_id)
     rule.budget_used = max(ZERO, rule.budget_used - Decimal(quantity))
     rule.save(update_fields=["budget_used", "updated_at"])
     return rule
@@ -225,7 +225,7 @@ def release_applications(applications: Iterable[BonusApplication], amounts: dict
         return
     rules = {
         rule.id: rule
-        for rule in BonusRule.objects.select_for_update()
+        for rule in BonusRule.objects.select_for_update(no_key=True)
         .filter(id__in={application.rule_id for application, _ in todo})
         .order_by("id")
     }
@@ -351,7 +351,7 @@ def create_rule(user, data: dict, request=None) -> BonusRule:
 
 @transaction.atomic
 def update_rule(user, rule_id, data: dict, request=None) -> BonusRule:
-    rule = BonusRule.objects.select_for_update().get(shop_id=user.shop_id, id=rule_id)
+    rule = BonusRule.objects.select_for_update(no_key=True).get(shop_id=user.shop_id, id=rule_id)
     if rule.is_archived:
         raise ValidationError({"non_field_errors": ["Arxivlangan qoidani o'zgartirib bo'lmaydi."]})
     old = _snapshot(rule)
@@ -392,7 +392,7 @@ def update_rule(user, rule_id, data: dict, request=None) -> BonusRule:
 
 @transaction.atomic
 def archive_rule(user, rule_id, request=None) -> BonusRule:
-    rule = BonusRule.objects.select_for_update().get(shop_id=user.shop_id, id=rule_id)
+    rule = BonusRule.objects.select_for_update(no_key=True).get(shop_id=user.shop_id, id=rule_id)
     if not rule.is_archived:
         rule.is_archived = True
         rule.is_active = False
@@ -425,7 +425,9 @@ def _bulk_create(user, items: Sequence[dict], *, replace: bool, request=None) ->
     for item in items:
         fields = dict(item)
         product, category = fields.pop("product", None), fields.pop("category", None)
-        existing = list(_duplicates(user.shop_id, product, category, fields["buy_qty"]).select_for_update())
+        existing = list(
+            _duplicates(user.shop_id, product, category, fields["buy_qty"]).select_for_update(no_key=True)
+        )
         if existing and not replace:
             result.skipped.append(
                 {

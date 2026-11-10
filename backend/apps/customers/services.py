@@ -31,7 +31,7 @@ def create_customer(user, data: dict, request=None) -> Customer:
 @transaction.atomic
 def update_customer(customer: Customer, data: dict, user, request=None) -> Customer:
     # Lock to serialise with balance changes; `balance` is never written here.
-    customer = Customer.objects.select_for_update().get(pk=customer.pk, shop_id=user.shop_id)
+    customer = Customer.objects.select_for_update(no_key=True).get(pk=customer.pk, shop_id=user.shop_id)
     old = _snapshot(customer)
     for field, value in data.items():
         setattr(customer, field, value)

@@ -52,7 +52,7 @@ def blacklist_all_refresh_tokens(user: User) -> None:
 def change_password(user: User, old_password: str, new_password: str, request=None) -> tuple[str, str]:
     """Change the password, end every other session and return a fresh (access, refresh) pair."""
     # of=("self",): Postgres cannot lock the nullable side of the shop outer join.
-    user = User.objects.select_for_update(of=("self",)).select_related("shop").get(pk=user.pk)
+    user = User.objects.select_for_update(no_key=True, of=("self",)).select_related("shop").get(pk=user.pk)
     if not user.check_password(old_password):
         raise exceptions.ValidationError({"old_password": ["Joriy parol noto'g'ri."]})
     if old_password == new_password:
@@ -75,7 +75,7 @@ def change_password(user: User, old_password: str, new_password: str, request=No
 @transaction.atomic
 def reset_password(target: User, actor: User, request=None) -> str:
     """Issue a one-time temporary password. Returned once; only the hash is stored."""
-    target = User.objects.select_for_update().get(pk=target.pk)
+    target = User.objects.select_for_update(no_key=True).get(pk=target.pk)
     temp_password = generate_temp_password()
     target.set_password(temp_password)
     target.must_change_password = True
@@ -96,7 +96,7 @@ def reset_password(target: User, actor: User, request=None) -> str:
 
 @transaction.atomic
 def update_profile(user: User, data: dict, request=None) -> User:
-    user = User.objects.select_for_update(of=("self",)).select_related("shop").get(pk=user.pk)
+    user = User.objects.select_for_update(no_key=True, of=("self",)).select_related("shop").get(pk=user.pk)
     old = {field: getattr(user, field) for field in data}
     for field, value in data.items():
         setattr(user, field, value)

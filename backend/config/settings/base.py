@@ -4,6 +4,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -55,6 +56,7 @@ INSTALLED_APPS = [
     "apps.debts",
     "apps.bonuses",
     "apps.orders",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [
@@ -223,7 +225,17 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.core.tasks.purge_idempotency_records",
         "schedule": 60 * 60,
     },
+    "process-stats-dirty-days": {
+        "task": "apps.analytics.tasks.process_dirty_days",
+        "schedule": 60,
+    },
+    "recompute-recent-stats": {
+        "task": "apps.analytics.tasks.recompute_recent_days",
+        "schedule": crontab(hour=3, minute=15),
+    },
 }
+# Recompute statistics right after an order commits (dev/test, eager Celery). Production relies on beat.
+STATS_RECOMPUTE_ON_COMMIT = env("STATS_RECOMPUTE_ON_COMMIT", "0") == "1"
 
 # Business constants
 SHOP_TRIAL_DAYS = 14

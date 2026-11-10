@@ -18,6 +18,7 @@ api_v1 = [
     path("", include("apps.debts.urls")),
     path("", include("apps.bonuses.urls")),
     path("", include("apps.orders.urls")),
+    path("", include("apps.analytics.urls")),
 ]
 
 urlpatterns = [

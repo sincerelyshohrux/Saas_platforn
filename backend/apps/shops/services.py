@@ -88,7 +88,7 @@ def create_shop(actor: User, data: dict, request=None) -> tuple[Shop, User, str]
 
 @transaction.atomic
 def update_shop(shop: Shop, data: dict, actor: User, request=None) -> Shop:
-    shop = Shop.objects.select_for_update().get(pk=shop.pk)
+    shop = Shop.objects.select_for_update(no_key=True).get(pk=shop.pk)
     old = _snapshot(shop)
     for field in AUDITED_FIELDS:
         if field in data:
@@ -113,7 +113,7 @@ def update_shop(shop: Shop, data: dict, actor: User, request=None) -> Shop:
 
 @transaction.atomic
 def toggle_active(shop: Shop, actor: User, request=None) -> Shop:
-    shop = Shop.objects.select_for_update().get(pk=shop.pk)
+    shop = Shop.objects.select_for_update(no_key=True).get(pk=shop.pk)
     shop.is_active = not shop.is_active
     shop.save(update_fields=["is_active", "updated_at"])
     record(
@@ -145,7 +145,7 @@ def extend_subscription(
     amount=None → the price list amount (monthly price × months − multi-month discount). The price list
     used is stored on the payment either way, so later price changes never rewrite history.
     """
-    shop = Shop.objects.select_for_update().get(pk=shop.pk)
+    shop = Shop.objects.select_for_update(no_key=True).get(pk=shop.pk)
     list_amount = discount = None
     if period in pricing.MONTHS:
         offer = pricing.quote(
@@ -193,7 +193,7 @@ def extend_subscription(
 @transaction.atomic
 def gift_days(shop: Shop, *, days: int, actor: User, note: str = "", request=None) -> Shop:
     """Free extension (bonus) by the platform owner: recorded as a 0-sum 'gift' payment."""
-    shop = Shop.objects.select_for_update().get(pk=shop.pk)
+    shop = Shop.objects.select_for_update(no_key=True).get(pk=shop.pk)
     if shop.plan_expires_at is None:
         raise ValidationError({"days": ["Do'kon obunasi cheksiz."]})
     now = timezone.now()

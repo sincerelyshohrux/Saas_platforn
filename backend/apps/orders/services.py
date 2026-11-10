@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.analytics.pipeline import mark_dirty, tashkent_date
 from apps.audit.services import record
 from apps.bonuses import engine
 from apps.bonuses import services as bonus_services
@@ -90,7 +91,7 @@ def _load_products(shop_id, ids, *, lock: bool, require_active: set | None = Non
     """
     queryset = Product.objects.filter(shop_id=shop_id, id__in=list(ids))
     if lock:
-        queryset = queryset.select_for_update().order_by("id")
+        queryset = queryset.select_for_update(no_key=True).order_by("id")
     products = {product.id: product for product in queryset}
     if len(products) != len(set(ids)):
         raise NotFound()
@@ -299,6 +300,9 @@ def create_order(user, data: dict, request=None) -> Order:
     paid = _paid(data.get("paid_amount"), cart.total)
     _check_stock(products, cart.needs())
 
+    # Queue the stats day BEFORE the counter lock so the hot counter row is never held while waiting.
+    sale_day = tashkent_date(timezone.now())
+    mark_dirty(user.shop_id, sale_day)
     number = _next_number(user.shop_id)
     previous = customer.balance
     order = Order.objects.create(
@@ -326,6 +330,8 @@ def create_order(user, data: dict, request=None) -> Order:
     order.save(update_fields=["new_balance", "updated_at"])
     customer.last_order_at = order.created_at
     customer.save(update_fields=["last_order_at", "updated_at"])
+    if tashkent_date(order.created_at) != sale_day:  # crossed midnight between the two calls
+        mark_dirty(order.shop_id, tashkent_date(order.created_at))
     record(
         "order.created",
         user=user,
@@ -347,7 +353,7 @@ def visible_orders(user):
 
 
 def _lock_order(user, order_id) -> Order:
-    order = visible_orders(user).select_for_update(of=("self",)).filter(id=order_id).first()
+    order = visible_orders(user).select_for_update(no_key=True, of=("self",)).filter(id=order_id).first()
     if order is None:
         raise NotFound()
     return order
@@ -417,6 +423,7 @@ def edit_order(user, order_id, data: dict, request=None) -> Order:
         order.comment = (data.get("comment") or "")[:500]
     order.new_balance = customer.balance
     order.save()
+    mark_dirty(order.shop_id, tashkent_date(order.created_at))
     record(
         "order.updated",
         user=user,
@@ -449,6 +456,7 @@ def _cancel(order: Order, user) -> None:
         add_debt_entry(customer, DebtKind.SALE_REVERSAL, order.total, user=user, note=note, order=order)
     order.new_balance = customer.balance
     order.cancelled_at = timezone.now()
+    mark_dirty(order.shop_id, tashkent_date(order.created_at))
 
 
 @transaction.atomic
@@ -698,6 +706,7 @@ def create_return(user, order_id, data: dict, request=None) -> OrderReturn:
     OrderReturnItem.objects.bulk_create(return_items)
     apply_stock_changes(order.shop_id, changes, user=user, order=order)
 
+    mark_dirty(order.shop_id, tashkent_date(order_return.created_at))
     net = value - charged
     if net > 0:
         add_debt_entry(

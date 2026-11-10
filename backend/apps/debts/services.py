@@ -23,7 +23,7 @@ ZERO = Decimal("0.00")
 
 
 def lock_customer(shop_id, customer_id) -> Customer:
-    customer = Customer.objects.select_for_update().filter(shop_id=shop_id, id=customer_id).first()
+    customer = Customer.objects.select_for_update(no_key=True).filter(shop_id=shop_id, id=customer_id).first()
     if customer is None:
         raise NotFound()
     return customer
