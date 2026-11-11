@@ -8,8 +8,11 @@ import { PageHeader, Panel } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { StatCard } from '@/shared/ui/StatCard'
 import { formatDate } from '@/shared/utils/date'
+import { formatCompact, formatMoney } from '@/shared/utils/money'
+import { BarChart } from '@/shared/ui/charts/BarChart'
+import { monthLabel } from '@/features/analytics/chartData'
 
-import { useShopCount, useShops } from '../hooks'
+import { useOverview, useShopCount, useShops } from '../hooks'
 import type { Shop } from '../types'
 
 function ShopRow({ shop, right }: { shop: Shop; right: React.ReactNode }) {
@@ -45,6 +48,8 @@ export default function AdminHomePage() {
   const expiringCount = useShopCount({ subscription: 'expiring' })
   const expiring = useShops({ page: 1, page_size: 5, subscription: 'expiring', ordering: 'plan_expires_at' })
   const recent = useShops({ page: 1, page_size: 5, ordering: '-created_at' })
+  const overview = useOverview()
+  const ov = overview.data
 
   return (
     <div className="flex flex-col gap-6">
@@ -79,25 +84,60 @@ export default function AdminHomePage() {
         />
       </section>
 
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label={t('admin.month_kpis')}>
+        <StatCard
+          label={t('admin.gmv')}
+          value={ov ? formatMoney(ov.gmv) : '—'}
+          deltaPct={ov?.gmv_change_pct}
+          hint={t('analytics.vs_same_days')}
+          loading={overview.isPending}
+          icon={<IconWallet size={16} />}
+        />
+        <StatCard
+          label={t('admin.orders_month')}
+          value={ov?.orders ?? '—'}
+          deltaPct={ov?.orders_change_pct}
+          hint={t('analytics.vs_same_days')}
+          loading={overview.isPending}
+          icon={<IconStore size={16} />}
+        />
+        <StatCard
+          label={t('admin.subscription_revenue')}
+          value={ov ? formatMoney(ov.subscription_revenue) : '—'}
+          loading={overview.isPending}
+          icon={<IconWallet size={16} />}
+        />
+        <StatCard
+          label={t('admin.new_shops')}
+          value={ov?.shops_new_this_month ?? '—'}
+          loading={overview.isPending}
+          icon={<IconStore size={16} />}
+        />
+      </section>
+
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel
           className="xl:col-span-2"
           title={t('admin.revenue_title')}
           subtitle={t('admin.revenue_subtitle')}
         >
-          <div className="relative mx-5 mb-5 h-56 overflow-hidden rounded-xl border border-dashed border-line">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 opacity-60"
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px)',
-                backgroundSize: '48px 40px',
-              }}
-            />
-            <div className="relative flex h-full items-center justify-center px-6 text-center text-sm text-muted">
-              {t('admin.revenue_soon')}
-            </div>
+          <div className="px-5 pb-4">
+            {overview.data ? (
+              <BarChart
+                caption={t('admin.revenue_title')}
+                data={overview.data.daily.map((row) => ({
+                  label: String(Number(row.date.slice(8, 10))),
+                  title: formatDate(row.date),
+                  values: { gmv: Number(row.gmv) },
+                  display: { gmv: formatMoney(row.gmv) },
+                }))}
+                series={[{ key: 'gmv', label: t('admin.gmv'), color: 'var(--chart-1)' }]}
+                formatAxis={formatCompact}
+                empty={t('analytics.no_sales')}
+              />
+            ) : (
+              <Skeleton className="h-[220px]" />
+            )}
           </div>
         </Panel>
 
@@ -128,6 +168,47 @@ export default function AdminHomePage() {
           ) : (
             <EmptyState title={t('admin.expiring_empty')} icon={<IconClock />} />
           )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel title={t('admin.top_shops')} subtitle={t('admin.top_shops_subtitle')}>
+          {!ov ? (
+            <ListSkeleton />
+          ) : ov.top_shops.length === 0 ? (
+            <EmptyState title={t('analytics.no_sales')} icon={<IconStore />} />
+          ) : (
+            <ol className="divide-y divide-line">
+              {ov.top_shops.map((row, index) => (
+                <li key={row.shop_id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+                  <span className="w-5 text-xs text-faint tabular-nums">{index + 1}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{row.shop_name}</span>
+                  <span className="text-xs text-muted">{t('analytics.orders_n', { count: row.orders })}</span>
+                  <span className="font-medium tabular-nums">{formatMoney(row.gmv)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+        <Panel title={t('admin.new_shops_title')} subtitle={t('admin.new_shops_subtitle')}>
+          <div className="px-5 pb-4">
+            {ov ? (
+              <BarChart
+                height={200}
+                caption={t('admin.new_shops_title')}
+                data={ov.monthly_new_shops.map((row) => ({
+                  label: monthLabel(row.month),
+                  title: monthLabel(row.month, 'long'),
+                  values: { count: row.count },
+                  display: { count: String(row.count) },
+                }))}
+                series={[{ key: 'count', label: t('admin.new_shops'), color: 'var(--chart-1)' }]}
+                formatAxis={(value) => String(Math.round(value))}
+              />
+            ) : (
+              <Skeleton className="h-[200px]" />
+            )}
+          </div>
         </Panel>
       </div>
 

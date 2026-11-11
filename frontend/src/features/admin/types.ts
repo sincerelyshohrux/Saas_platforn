@@ -139,3 +139,40 @@ export interface MySubscription {
   quotes: PriceQuote[]
   payments: SubscriptionPaymentRow[]
 }
+
+export interface PlatformOverview {
+  month: string
+  shops_total: number
+  shops_active: number
+  shops_blocked: number
+  shops_new_this_month: number
+  shops_expired: number
+  gmv: Money
+  gmv_change_pct: number | null
+  orders: number
+  orders_change_pct: number | null
+  subscription_revenue: Money
+  daily: Array<{ date: string; gmv: Money }>
+  top_shops: Array<{ shop_id: Uuid; shop_name: string; gmv: Money; orders: number }>
+  monthly_new_shops: Array<{ month: string; count: number }>
+}
+
+export interface AuditEntry {
+  id: Uuid
+  created_at: string
+  action: string
+  object_type: string
+  object_id: string
+  old: Record<string, unknown> | null
+  new: Record<string, unknown> | null
+  ip: string | null
+  user: { id: Uuid; name: string; role: string } | null
+  shop: { id: Uuid; name: string } | null
+}
+
+export interface AuditParams {
+  action?: string
+  shop?: Uuid
+  date_from?: string
+  date_to?: string
+}

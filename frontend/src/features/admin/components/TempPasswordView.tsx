@@ -14,11 +14,14 @@ export function TempPasswordView({
   username,
   password,
   shopName,
+  shareHeading,
 }: {
   intro: string
   username: string
   password: string
   shopName: string
+  /** Defaults to the shop-admin wording. */
+  shareHeading?: string
 }) {
   const { t } = useTranslation()
   const message = credentialsMessage(t as unknown as Translate, {
@@ -44,7 +47,7 @@ export function TempPasswordView({
 
       <div className="flex flex-col gap-2 rounded-xl border border-brand-500/30 bg-brand-500/10 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">{t('shops.share_heading')}</p>
+          <p className="text-sm font-medium">{shareHeading ?? t('shops.share_heading')}</p>
           <CopyButton text={message} label={t('shops.share_copy')} />
         </div>
         <pre className="font-sans text-xs whitespace-pre-wrap text-muted">{message}</pre>

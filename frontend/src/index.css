@@ -21,6 +21,9 @@
   --glow-b: rgb(245 158 11 / 0.1);
   --glow-c: rgb(20 184 166 / 0.1);
   --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  /* Chart series (validated: CVD + contrast on both surfaces). 1 = revenue, 2 = profit. */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
   color-scheme: light;
 }
 
@@ -39,6 +42,8 @@
   --glow-b: rgb(217 119 6 / 0.2);
   --glow-c: rgb(13 148 136 / 0.22);
   --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 20px 40px -24px rgb(0 0 0 / 0.8);
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
   color-scheme: dark;
 }
 

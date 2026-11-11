@@ -1,12 +1,16 @@
 import { useTranslation } from 'react-i18next'
 
 import { useAuthStore } from '@/features/auth/store'
+import { useLocationPing } from '@/features/agents/locationPing'
+import { useOfflineSync } from '@/features/orders/offlineSync'
 import {
   IconBox,
+  IconChart,
   IconDashboard,
   IconGift,
   IconHistory,
   IconLayers,
+  IconPin,
   IconSettings,
   IconUsers,
   IconWallet,
@@ -18,11 +22,15 @@ export default function ShopLayout() {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
   const isAdmin = user?.role === 'SHOP_ADMIN'
+  const isAgent = user?.role === 'AGENT'
+  useLocationPing(isAgent)
+  useOfflineSync(isAgent)
   const sections: NavSection[] = [
     {
       title: t('nav.section_shop'),
       items: [
         { to: '/shop', label: t('nav.home'), icon: <IconDashboard />, end: true },
+        ...(isAdmin ? [{ to: '/shop/analytics', label: t('nav.analytics'), icon: <IconChart /> }] : []),
         { to: '/shop/products', label: t('nav.products'), icon: <IconBox /> },
       ],
     },
@@ -35,6 +43,7 @@ export default function ShopLayout() {
           ? [
               { to: '/shop/debts', label: t('nav.debts'), icon: <IconWallet /> },
               { to: '/shop/bonuses', label: t('nav.bonuses'), icon: <IconGift /> },
+              { to: '/shop/agents', label: t('nav.agents'), icon: <IconPin /> },
             ]
           : []),
       ],

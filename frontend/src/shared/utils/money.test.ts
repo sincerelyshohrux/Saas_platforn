@@ -75,3 +75,26 @@ describe('formatMoney', () => {
     expect(formatMoney(null)).toBe('—')
   })
 })
+
+describe('formatCompact', () => {
+  it('shortens axis numbers', async () => {
+    const { formatCompact } = await import('./money')
+    expect(formatCompact(0)).toBe('0')
+    expect(formatCompact(950)).toBe('950')
+    expect(formatCompact(1500)).toBe('1,5 ming')
+    expect(formatCompact(1250000)).toBe('1,3 mln')
+    expect(formatCompact(25000000)).toBe('25 mln')
+    expect(formatCompact(-12500)).toBe('−13 ming')
+  })
+})
+
+describe('multiplyMoney', () => {
+  it('matches the backend line total', async () => {
+    const { multiplyMoney } = await import('./money')
+    expect(multiplyMoney('13000.10', '60')).toBe('780006.00')
+    expect(multiplyMoney('14000', '2.5')).toBe('35000.00')
+    expect(multiplyMoney('1500.50', '4')).toBe('6002.00')
+    expect(multiplyMoney('0.01', '0.5')).toBe('0.01') // half up
+    expect(multiplyMoney('999.99', '0.333')).toBe('333.00')
+  })
+})

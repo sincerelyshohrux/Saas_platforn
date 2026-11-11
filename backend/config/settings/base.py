@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.bonuses",
     "apps.orders",
     "apps.analytics",
+    "apps.agents",
 ]
 
 MIDDLEWARE = [
@@ -228,6 +229,10 @@ CELERY_BEAT_SCHEDULE = {
     "process-stats-dirty-days": {
         "task": "apps.analytics.tasks.process_dirty_days",
         "schedule": 60,
+    },
+    "maintain-location-partitions": {
+        "task": "apps.agents.tasks.maintain_partitions",
+        "schedule": crontab(hour=2, minute=30),
     },
     "recompute-recent-stats": {
         "task": "apps.analytics.tasks.recompute_recent_days",

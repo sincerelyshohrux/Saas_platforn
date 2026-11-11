@@ -29,8 +29,8 @@ function useInvalidateAfterOrder() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all(
-      [orderKeys.all, ['products'], ['stock'], ['customers'], ['debts'], ['bonuses']].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
+      [orderKeys.all, ['products'], ['stock'], ['customers'], ['debts'], ['bonuses'], ['analytics']].map(
+        (queryKey) => queryClient.invalidateQueries({ queryKey }),
       ),
     )
 }

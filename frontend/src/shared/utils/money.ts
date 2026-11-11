@@ -107,3 +107,32 @@ export function formatMoney(value: string | null | undefined, options: { currenc
   const body = groupThousands(whole) + (frac === '00' ? '' : `,${frac}`)
   return `${negative ? '−' : ''}${body}${currency ? `\u00a0${i18n.t('common.currency')}` : ''}`
 }
+
+/** Axis labels only: 1 250 000 → "1,3 mln" (never use for amounts the user reads as exact). */
+export function formatCompact(value: number): string {
+  const abs = Math.abs(value)
+  const sign = value < 0 ? '−' : ''
+  const units: Array<[number, string]> = [
+    [1e9, i18n.t('common.billion_short')],
+    [1e6, i18n.t('common.million_short')],
+    [1e3, i18n.t('common.thousand_short')],
+  ]
+  for (const [size, label] of units) {
+    if (abs >= size) {
+      const scaled = abs / size
+      const text = (
+        scaled >= 10 ? Math.round(scaled).toString() : (Math.round(scaled * 10) / 10).toString()
+      ).replace('.', ',')
+      return `${sign}${text} ${label}`
+    }
+  }
+  return `${sign}${Math.round(abs)}`
+}
+
+/** price × quantity → money string, rounded half up to tiyin (same as the backend `line_total`). */
+export function multiplyMoney(price: string, quantity: string): string {
+  const [whole = '0', frac = ''] = quantity.split('.')
+  const milli = BigInt(whole) * 1000n + BigInt(frac.padEnd(3, '0').slice(0, 3) || '0')
+  const product = BigInt(toTiyin(price)) * milli
+  return fromTiyin(Number((product * 2n + 1000n) / 2000n))
+}

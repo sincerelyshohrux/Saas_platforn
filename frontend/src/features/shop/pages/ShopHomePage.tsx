@@ -8,6 +8,8 @@ import { StockLevel } from '@/features/products/components/StockLevel'
 import { useCatalogStats, useProducts } from '@/features/products/hooks'
 import type { Product } from '@/features/products/types'
 import { OrderQueue } from '@/features/orders/components/OrderQueue'
+import { DailyChartPanel, SourcesPanel } from '@/features/analytics/components/Panels'
+import { useGeoStatus } from '@/features/agents/locationPing'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { IconAlert, IconArrowRight, IconBox, IconLayers, IconWallet } from '@/shared/ui/icons'
@@ -17,6 +19,8 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { StatCard } from '@/shared/ui/StatCard'
 import { formatMoney } from '@/shared/utils/money'
 import { formatQuantity } from '@/shared/utils/quantity'
+import { APP_TZ, dayjs, formatDateTime, todayInTashkent } from '@/shared/utils/date'
+import { Alert } from '@/shared/ui/Alert'
 
 type AttentionView = 'low' | 'out'
 
@@ -77,13 +81,17 @@ function RunningLow({ onReceive }: { onReceive: (product: Product) => void }) {
   )
 }
 
-function Soon({ title, text }: { title: string; text: string }) {
+function GeoStatusNote() {
+  const { t } = useTranslation()
+  const status = useGeoStatus((state) => state.status)
+  const lastSentAt = useGeoStatus((state) => state.lastSentAt)
+  if (status === 'idle') return null
   return (
-    <Panel title={title}>
-      <div className="mx-5 mb-5 rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
-        {text}
-      </div>
-    </Panel>
+    <Alert tone={status === 'ok' ? 'success' : 'warning'}>
+      {status === 'ok'
+        ? t('agents.geo_ok', { time: lastSentAt ? formatDateTime(lastSentAt) : '' })
+        : t(`agents.geo_${status}`)}
+    </Alert>
   )
 }
 
@@ -99,6 +107,7 @@ export default function ShopHomePage() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={user?.shop_name ?? ''} subtitle={t('shop_home.agent_subtitle')} />
+        <GeoStatusNote />
         <Panel title={t('nav.products')}>
           <div className="px-5 pb-5">
             <Link
@@ -170,8 +179,18 @@ export default function ShopHomePage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Soon title={t('shop_home.sales_title')} text={t('shop_home.sales_soon')} />
-        <Soon title={t('shop_home.sources_title')} text={t('shop_home.sources_soon')} />
+        <DailyChartPanel
+          from={dayjs().tz(APP_TZ).subtract(29, 'day').format('YYYY-MM-DD')}
+          to={todayInTashkent()}
+          title={t('shop_home.sales_title')}
+          subtitle={t('analytics.last_30_days')}
+          action={
+            <Link to="/shop/analytics" className="text-xs text-brand-600 hover:underline">
+              {t('analytics.open')}
+            </Link>
+          }
+        />
+        <SourcesPanel />
       </div>
 
       <AddStockModal

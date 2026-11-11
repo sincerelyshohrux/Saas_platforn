@@ -1,5 +1,33 @@
 # Changelog
 
+## Phase 7 — Agents (2026-11-11)
+
+Backend
+- `agents` app: agent accounts managed by the shop admin (create with one-time password, edit, reset password, block/unblock ends sessions), `POST /agents/location/` (agent only, pings < 30 s apart ignored), `AgentLocation` on a PostgreSQL month-partitioned table (partitions 2 months ahead, 90-day retention, created on demand if missing), `AgentLastLocation` for the live map, `/agents/live-locations/`, `/agents/{id}/route/?date=`, `/agents/active/`, `/agents/stats/?month=`, `/agents/{id}/report/`.
+- 575 backend tests (was 550).
+
+Frontend
+- Agents page (list with today's orders and last seen, statistics with this-vs-previous chart, live map polled every 15 s and day route), agent GPS ping every 60 s while the app is visible, offline order queue in IndexedDB with Idempotency-Key and an "unsent orders" panel.
+- 171 frontend tests (was 160).
+
+Verified in the browser: agent creation with one-time password, forced password change and reduced menu, GPS ping reaching the database (browser location API stubbed — no real device), live map and route, offline order queued → sent once on reconnect, refused draft kept with the server's reason.
+
+## Phase 6 — Analytics (2026-11-10)
+
+Backend
+- `analytics` app: `DailyShopStat`, `DailyAgentStat`, `DailyProductStat`, `DailyCustomerStat` (Tashkent days) and the `StatsDirtyDay` queue. Order create/edit/cancel/return mark the affected day; a worker recomputes one day per short transaction (SKIP LOCKED + per-day advisory lock, idempotent delete-and-insert). Beat: every 60 s + nightly 3-day safety net; `manage.py rebuild_stats` for backfill.
+- Revenue/cost/profit include bonus goods at cost, returns on the return day, charged excess bonus as income.
+- Shop API: `/analytics/summary/` (month-over-month: month-to-date vs the same days of last month), `/daily/`, `/monthly/`, `/top-products/`, `/customers-top/`, `/sources/`.
+- Platform API: `/admin/overview/` (cached 60 s: GMV and orders with % change, subscription revenue, daily GMV, top 10 shops, new shops per month), `/admin/subscriptions/expiring/`, `/admin/audit-logs/` (cursor; filter by shop, user, action family, dates).
+- Locking hardened: `FOR NO KEY UPDATE` everywhere a row's key never changes; dirty marks are UPSERTs taken before the order-number lock. Found and fixed by new real-concurrency tests.
+- 550 backend tests (was 532).
+
+Frontend
+- Shared SVG `BarChart` (validated colour tokens `--chart-1/2`, zero baseline, rounded data ends, hover tooltip with exact money, legend for 2+ series, screen-reader table).
+- Shop admin: Analytics page (month picker, KPI cards with % change, daily revenue, 12-month revenue/profit, sales channels, top products and customers); dashboard sales chart and channels.
+- Super admin: dashboard with platform sales, orders, subscription revenue, daily chart, top shops, new shops per month; Audit log page.
+- Month names from our own uz/ru/en translations; 160 frontend tests (was 152).
+
 ## Phase 5 — Orders (2026-11-10)
 
 Backend

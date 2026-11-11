@@ -1,8 +1,11 @@
 import { api } from '@/shared/api/client'
-import type { Paginated, Uuid } from '@/shared/api/types'
+import type { CursorPage, Paginated, Uuid } from '@/shared/api/types'
 
 import type {
+  AuditEntry,
+  AuditParams,
   ExtendSubscriptionInput,
+  PlatformOverview,
   MySubscription,
   Pricing,
   PricingInput,
@@ -67,5 +70,20 @@ export async function giftDays(id: Uuid, input: { days: number; note?: string })
 
 export async function getMySubscription(): Promise<MySubscription> {
   const { data } = await api.get<MySubscription>('/shop/subscription/')
+  return data
+}
+
+export async function getOverview(): Promise<PlatformOverview> {
+  const { data } = await api.get<PlatformOverview>('/admin/overview/')
+  return data
+}
+
+export async function listAuditLogs(
+  params: AuditParams,
+  cursor: string | null,
+): Promise<CursorPage<AuditEntry>> {
+  const { data } = await api.get<CursorPage<AuditEntry>>('/admin/audit-logs/', {
+    params: cleanParams({ ...params, cursor: cursor ?? undefined }),
+  })
   return data
 }

@@ -1,4 +1,12 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+
+import { cursorFrom } from '@/features/products/api'
 
 import type { Uuid } from '@/shared/api/types'
 
@@ -6,6 +14,8 @@ import {
   createShop,
   extendSubscription,
   getMySubscription,
+  getOverview,
+  listAuditLogs,
   getPricing,
   giftDays,
   updatePricing,
@@ -14,7 +24,7 @@ import {
   toggleShopActive,
   updateShop,
 } from './api'
-import type { ExtendSubscriptionInput, ShopFields, ShopListParams } from './types'
+import type { AuditParams, ExtendSubscriptionInput, ShopFields, ShopListParams } from './types'
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -101,4 +111,17 @@ export function useGiftDays() {
 
 export function useMySubscription() {
   return useQuery({ queryKey: pricingKeys.mine, queryFn: getMySubscription })
+}
+
+export function useOverview() {
+  return useQuery({ queryKey: ['admin', 'overview'], queryFn: getOverview, staleTime: 60_000 })
+}
+
+export function useAuditLogs(params: AuditParams) {
+  return useInfiniteQuery({
+    queryKey: ['admin', 'audit', params],
+    queryFn: ({ pageParam }) => listAuditLogs(params, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => cursorFrom(page.next),
+  })
 }

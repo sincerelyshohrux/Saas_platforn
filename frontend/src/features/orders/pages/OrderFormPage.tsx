@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -15,12 +16,20 @@ import { Input } from '@/shared/ui/Input'
 import { PageHeader, Panel } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { openBlobInNewTab } from '@/shared/utils/download'
-import { addMoney, compareMoney, formatMoney, parseMoneyInput, subtractMoney } from '@/shared/utils/money'
+import {
+  addMoney,
+  compareMoney,
+  formatMoney,
+  multiplyMoney,
+  parseMoneyInput,
+  subtractMoney,
+} from '@/shared/utils/money'
 import { formatQuantity, isPositiveQuantity, parseQuantityInput, type Unit } from '@/shared/utils/quantity'
 
 import { getReceipt } from '../api'
 import { CustomerPicker, type PickedCustomer } from '../components/CustomerPicker'
 import { useCreateOrder, useEditOrder, useOrder, useOrderPreview } from '../hooks'
+import { queueDraft } from '../offlineSync'
 import type { OrderDetail } from '../types'
 
 interface CartRow {
@@ -51,6 +60,8 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isAdmin = useAuthStore((state) => state.user?.role === 'SHOP_ADMIN')
+  const userId = useAuthStore((state) => state.user?.id ?? '')
+  const queryClient = useQueryClient()
   const prefill = (location.state as { customer?: PickedCustomer } | null)?.customer ?? null
   const [customer, setCustomer] = useState<PickedCustomer | null>(
     order ? { ...order.customer, balance: order.customer_balance ?? undefined } : prefill,
@@ -75,6 +86,7 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
   const [errors, setErrors] = useState<{ customer?: string; paid?: string; items?: string[] }>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [done, setDone] = useState<OrderDetail | null>(null)
+  const [queued, setQueued] = useState<string | null>(null)
   const [key, renewKey] = useIdempotencyKey()
   const create = useCreateOrder()
   const edit = useEditOrder()
@@ -91,7 +103,13 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
   const debouncedItems = useDebouncedKey(validItems, 300).value
   const preview = useOrderPreview(customer?.id ?? null, debouncedItems)
   const lines = new Map((preview.data?.lines ?? []).map((line) => [line.product_id, line]))
-  const total = preview.data?.total ?? '0.00'
+  // No connection (agents): totals are estimated locally; the server recomputes prices and bonus on send.
+  const offline = !order && !isAdmin && preview.isError && toApiError(preview.error).status === 0
+  const localTotal = rows.reduce((sum, row) => {
+    const quantity = parseQuantityInput(row.quantity, row.unit)
+    return quantity ? addMoney(sum, multiplyMoney(row.price, quantity)) : sum
+  }, '0.00')
+  const total = preview.data?.total ?? (offline ? localTotal : '0.00')
   const paidValue = paid.trim() === '' ? '0.00' : parseMoneyInput(paid)
   const debt = paidValue ? subtractMoney(total, paidValue) : null
   const baseBalance = order
@@ -150,6 +168,30 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
       else setDone(result)
     } catch (error) {
       const apiError = toApiError(error)
+      if (!order && !isAdmin && apiError.status === 0) {
+        // No answer from the server: keep the order on this device with its Idempotency-Key.
+        try {
+          await queueDraft({
+            key,
+            userId,
+            input: {
+              items: validItems,
+              paid_amount: paidValue,
+              comment: comment.trim(),
+              customer_id: customer.id,
+            },
+            customerName: customer.name,
+            total,
+          })
+          await queryClient.invalidateQueries({ queryKey: ['orders', 'offline'] })
+          renewKey()
+          setQueued(customer.name)
+          return
+        } catch {
+          setFormError(t('orders.offline_unavailable'))
+          return
+        }
+      }
       setErrors({
         items: apiError.fields.items,
         paid: apiError.fields.paid_amount?.join(' '),
@@ -161,19 +203,34 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
     }
   }
 
-  if (done) {
+  function reset() {
+    setDone(null)
+    setQueued(null)
+    setRows([])
+    setPaid('')
+    setComment('')
+    setCustomer(null)
+  }
+
+  if (queued) {
     return (
-      <SuccessPanel
-        order={done}
-        onNew={() => {
-          setDone(null)
-          setRows([])
-          setPaid('')
-          setComment('')
-          setCustomer(null)
-        }}
-      />
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
+        <section className="card flex flex-col gap-4 p-6" data-testid="order-queued">
+          <Alert tone="warning">{t('orders.offline_saved', { name: queued })}</Alert>
+          <p className="text-sm text-muted">{t('orders.offline_saved_hint')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={reset}>{t('orders.new_another')}</Button>
+            <Link to="/shop/orders">
+              <Button variant="secondary">{t('orders.to_list')}</Button>
+            </Link>
+          </div>
+        </section>
+      </div>
     )
+  }
+
+  if (done) {
+    return <SuccessPanel order={done} onNew={reset} />
   }
 
   return (
@@ -187,7 +244,11 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
           </Link>
         }
       />
-      {(formError ?? previewError) && <Alert tone="error">{formError ?? previewError}</Alert>}
+      {offline ? (
+        <Alert tone="warning">{t('orders.offline_mode')}</Alert>
+      ) : (
+        (formError ?? previewError) && <Alert tone="error">{formError ?? previewError}</Alert>
+      )}
       {errors.items && errors.items.length > 0 && (
         <Alert tone="error">
           <ul className="list-inside list-disc">

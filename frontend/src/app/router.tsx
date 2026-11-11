@@ -65,6 +65,10 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/features/admin/pages/ShopsPage')).default }),
           },
           {
+            path: 'audit',
+            lazy: async () => ({ Component: (await import('@/features/admin/pages/AuditLogPage')).default }),
+          },
+          {
             path: 'pricing',
             lazy: async () => ({ Component: (await import('@/features/admin/pages/PricingPage')).default }),
           },
@@ -106,6 +110,32 @@ export const router = createBrowserRouter([
             lazy: async () => ({
               Component: (await import('@/features/products/pages/ProductsPage')).default,
             }),
+          },
+          {
+            path: 'agents',
+            lazy: async () => {
+              const { default: AgentsPage } = await import('@/features/agents/pages/AgentsPage')
+              return {
+                element: (
+                  <RequireRole roles={['SHOP_ADMIN']}>
+                    <AgentsPage />
+                  </RequireRole>
+                ),
+              }
+            },
+          },
+          {
+            path: 'analytics',
+            lazy: async () => {
+              const { default: AnalyticsPage } = await import('@/features/analytics/pages/AnalyticsPage')
+              return {
+                element: (
+                  <RequireRole roles={['SHOP_ADMIN']}>
+                    <AnalyticsPage />
+                  </RequireRole>
+                ),
+              }
+            },
           },
           {
             path: 'orders',

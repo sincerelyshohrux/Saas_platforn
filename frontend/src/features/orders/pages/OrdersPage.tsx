@@ -16,6 +16,7 @@ import { Skeleton } from '@/shared/ui/Skeleton'
 import { formatDateTime } from '@/shared/utils/date'
 import { compareMoney, formatMoney } from '@/shared/utils/money'
 
+import { OfflineDrafts } from '../components/OfflineDrafts'
 import { OrderDetailModal } from '../components/OrderDetailModal'
 import { OrderStatusBadge } from '../components/OrderStatusBadge'
 import { useOrders } from '../hooks'
@@ -81,6 +82,8 @@ export default function OrdersPage() {
           )
         }
       />
+
+      <OfflineDrafts />
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input
