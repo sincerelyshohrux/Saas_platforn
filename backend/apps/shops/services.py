@@ -224,7 +224,15 @@ def gift_days(shop: Shop, *, days: int, actor: User, note: str = "", request=Non
     return shop
 
 
-PRICING_FIELDS = ("monthly_price", "discount_3m", "discount_6m", "discount_1y")
+PRICING_FIELDS = (
+    "monthly_price",
+    "discount_3m",
+    "discount_6m",
+    "discount_1y",
+    "pay_card_number",
+    "pay_card_holder",
+    "pay_details",
+)
 
 
 @transaction.atomic

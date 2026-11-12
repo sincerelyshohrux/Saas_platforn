@@ -39,6 +39,13 @@ export function productSchema() {
       unit: z.enum(UNITS),
       min_stock: z.string().trim(),
       category_id: z.string(),
+      weight_kg: z
+        .string()
+        .trim()
+        .refine(
+          (value) => value === '' || /^\d{1,6}([.,]\d{1,3})?$/.test(value),
+          i18n.t('products.v_weight'),
+        ),
       exclude_from_global_bonus: z.boolean(),
       is_active: z.boolean(),
     })
@@ -65,6 +72,7 @@ export function toProductInput(form: ProductForm): ProductInput {
     unit: form.unit,
     min_stock: form.min_stock ? form.min_stock.replace(',', '.') : '0',
     category_id: form.category_id || null,
+    weight_kg: form.weight_kg ? form.weight_kg.replace(',', '.') : null,
     exclude_from_global_bonus: form.exclude_from_global_bonus,
     is_active: form.is_active,
   }
@@ -90,6 +98,7 @@ export function formDefaults(product: Product | null): ProductForm {
     unit: product?.unit ?? 'dona',
     min_stock: product ? editableQuantity(product.min_stock) : '',
     category_id: product?.category?.id ?? '',
+    weight_kg: product?.weight_kg ? product.weight_kg.replace(/\.?0+$/, '') : '',
     exclude_from_global_bonus: product?.exclude_from_global_bonus ?? false,
     is_active: product?.is_active ?? true,
   }

@@ -27,6 +27,8 @@ export interface Product {
   image_url: string | null
   thumbnail_url: string | null
   category: CategoryRef | null
+  /** kg per unit of sale (delivery planning). */
+  weight_kg: string | null
   exclude_from_global_bonus: boolean
   is_active: boolean
   created_at: IsoDateTime
@@ -58,6 +60,7 @@ export interface ProductInput {
   unit: Unit
   min_stock: Quantity
   category_id: Uuid | null
+  weight_kg: string | null
   exclude_from_global_bonus: boolean
   is_active?: boolean
 }

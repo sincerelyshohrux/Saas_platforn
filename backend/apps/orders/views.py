@@ -11,6 +11,7 @@ from apps.core.dates import day_end_exclusive, day_start
 from apps.core.idempotency import idempotent
 from apps.core.permissions import IsShopAdmin, IsShopStaff
 from apps.core.phone import normalize_phone
+from apps.core.search import text_contains
 
 from . import services
 from .models import Order, OrderItem, OrderSource, OrderStatus
@@ -51,7 +52,7 @@ class OrderFilter(django_filters.FilterSet):
 
     def filter_search(self, queryset, name, value):
         value = value.strip().lstrip("#")
-        condition = Q(customer__name__icontains=value)
+        condition = text_contains("customer__name", value)
         if value.isdigit():
             condition |= Q(number=int(value))
         phone = normalize_phone(value)

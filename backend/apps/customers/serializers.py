@@ -27,14 +27,18 @@ class CustomerSerializer(serializers.ModelSerializer):
     """Shop admin view (includes the balance)."""
 
     has_location = serializers.SerializerMethodField()
+    telegram_linked = serializers.SerializerMethodField()
 
     class Meta:
         model = Customer
-        fields = [*READ_FIELDS, "has_location"]
+        fields = [*READ_FIELDS, "has_location", "telegram_linked"]
         read_only_fields = fields
 
     def get_has_location(self, customer: Customer) -> bool:
         return customer.latitude is not None
+
+    def get_telegram_linked(self, customer: Customer) -> bool:
+        return customer.telegram_id is not None
 
 
 class AgentCustomerSerializer(CustomerSerializer):

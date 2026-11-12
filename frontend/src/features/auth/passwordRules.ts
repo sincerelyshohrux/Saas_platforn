@@ -47,5 +47,7 @@ export function isStrong(results: readonly RuleResult[]): boolean {
 /** 0–4 meter value: share of passed rules. */
 export function strengthScore(results: readonly RuleResult[]): number {
   const passed = results.filter((rule) => rule.ok).length
-  return Math.round((passed / results.length) * 4)
+  if (passed === results.length) return 4
+  // Never show the full green bar while a rule still fails (8 of 9 must not look "done").
+  return Math.min(3, Math.floor((passed / results.length) * 4))
 }

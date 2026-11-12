@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit.services import record
 from apps.core.errors import BusinessError
+from apps.core.search import text_contains
 from apps.core.units import is_fractional
 
 from .importers.parsing import ParsedRow, parse_rows
@@ -19,7 +20,17 @@ from .models import Category, ImportJob, ImportStatus, Product
 logger = logging.getLogger(__name__)
 
 PRICE_FIELDS = ("price", "cost_price")
-AUDITED_FIELDS = ("code", "name", "price", "cost_price", "unit", "min_stock", "category_id", "is_active")
+AUDITED_FIELDS = (
+    "code",
+    "name",
+    "price",
+    "cost_price",
+    "unit",
+    "min_stock",
+    "category_id",
+    "weight_kg",
+    "is_active",
+)
 BATCH_SIZE = 1000
 
 
@@ -180,7 +191,7 @@ def search_products(shop_id, query: str, *, limit: int = 10):
         return Product.objects.none()
     return (
         Product.objects.filter(shop_id=shop_id, is_active=True)
-        .filter(Q(code__iexact=query) | Q(code__istartswith=query) | Q(name__icontains=query))
+        .filter(Q(code__iexact=query) | Q(code__istartswith=query) | text_contains("name", query))
         .annotate(
             rank=Case(
                 When(code__iexact=query, then=Value(0)),

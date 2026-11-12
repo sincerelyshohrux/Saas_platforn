@@ -1,4 +1,4 @@
-# Savdo SaaS
+# Karvon
 
 Multi-tenant sales platform for wholesale/distribution businesses in Uzbekistan.
 Spec: [docs/PROMPT.md](docs/PROMPT.md) · Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) · Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md)
@@ -50,6 +50,15 @@ docker compose up -d db redis minio
 
 Postgres is then on host port 5433 and Redis on 6380: set `POSTGRES_PORT=5433`, `POSTGRES_USER=saas`,
 `POSTGRES_PASSWORD=saas`, `REDIS_URL=redis://localhost:6380/0` in `backend/.env`.
+
+## Telegram bot and Mini App (local)
+
+1. In `backend/.env` set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (any long random string). Never commit the token.
+2. Telegram opens Mini Apps only over HTTPS. Start a tunnel to Vite: `ngrok http 5173`, then set `TELEGRAM_MINIAPP_URL=https://<your-ngrok-domain>/tma.html` in `backend/.env` and restart `runserver`.
+3. Run the bot without a public webhook: `cd backend && .venv/bin/python manage.py telegram_bot poll` (Ctrl+C to stop). `telegram_bot info` checks the token.
+4. Staff: Settings → "Telegram bot" → open the link → Start. Customers: customer page → "Invite to Telegram" → send the link or QR; the customer taps Start and gets the "Open shop" button.
+
+Production: `manage.py telegram_bot set-webhook https://<api-domain>` once (Celery worker and Redis must be running for messages and realtime).
 
 ## Tests
 

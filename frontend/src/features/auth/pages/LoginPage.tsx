@@ -17,6 +17,7 @@ import { errorMessage } from '@/shared/i18n'
 import { Alert } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
+import { PasswordInput } from '@/shared/ui/PasswordInput'
 import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher'
 import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 
@@ -38,7 +39,6 @@ export default function LoginPage() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
-  const [showPassword, setShowPassword] = useState(false)
 
   const {
     register,
@@ -105,23 +105,12 @@ export default function LoginPage() {
             error={errors.username?.message}
             {...register('username')}
           />
-          <div className="flex flex-col gap-1">
-            <Input
-              label={t('auth.password')}
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              error={errors.password?.message}
-              {...register('password')}
-            />
-            <button
-              type="button"
-              className="self-end text-xs font-medium text-brand-600 hover:underline dark:text-brand-100"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-pressed={showPassword}
-            >
-              {showPassword ? t('auth.hide_password') : t('auth.show_password')}
-            </button>
-          </div>
+          <PasswordInput
+            label={t('auth.password')}
+            autoComplete="current-password"
+            error={errors.password?.message}
+            {...register('password')}
+          />
           <Button type="submit" loading={isSubmitting} className="mt-2 w-full">
             {t('auth.submit')}
           </Button>

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { applyFieldErrors, toApiError } from '@/shared/api/errors'
@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
 import { Select } from '@/shared/ui/Select'
+import { compareMoney, parseMoneyInput } from '@/shared/utils/money'
 import { UNITS } from '@/shared/utils/quantity'
 
 import { useCategories, useCreateProduct, useProductImage, useUpdateProduct } from '../hooks'
@@ -24,6 +25,7 @@ const FIELDS = [
   'unit',
   'min_stock',
   'category_id',
+  'weight_kg',
   'exclude_from_global_bonus',
   'is_active',
 ] as const
@@ -55,8 +57,14 @@ function ProductFormBody({ product, onClose }: { product: Product | null; onClos
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors },
   } = useForm<ProductForm>({ resolver: zodResolver(productSchema()), defaultValues: formDefaults(product) })
+
+  // Not blocking (some goods really are free), but a missing cost makes every sale look like pure profit.
+  const costText = useWatch({ control, name: 'cost_price' })
+  const costValue = costText?.trim() ? parseMoneyInput(costText) : '0.00'
+  const costMissing = costValue !== null && compareMoney(costValue, '0') === 0
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
@@ -126,6 +134,11 @@ function ProductFormBody({ product, onClose }: { product: Product | null; onClos
             {...register('unit')}
           />
         </div>
+        {costMissing && (
+          <div data-testid="cost-warning">
+            <Alert tone="warning">{t('products.cost_missing')}</Alert>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
             label={t('products.category')}
@@ -146,6 +159,14 @@ function ProductFormBody({ product, onClose }: { product: Product | null; onClos
           </label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label={t('products.weight_kg')}
+            hint={t('products.weight_hint')}
+            inputMode="decimal"
+            placeholder="0,5"
+            error={errors.weight_kg?.message}
+            {...register('weight_kg')}
+          />
           <Input
             label={t('products.min_stock')}
             hint={t('products.min_stock_hint')}

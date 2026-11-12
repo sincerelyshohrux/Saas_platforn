@@ -137,6 +137,10 @@ class PlatformPricing(models.Model):
     discount_3m = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     discount_6m = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     discount_1y = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    # Where shops send subscription money (shown on every invoice). Empty → online payment is hidden.
+    pay_card_number = models.CharField(max_length=19, blank=True)
+    pay_card_holder = models.CharField(max_length=100, blank=True)
+    pay_details = models.TextField(max_length=1000, blank=True)  # bank account, INN, MFO, notes
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"

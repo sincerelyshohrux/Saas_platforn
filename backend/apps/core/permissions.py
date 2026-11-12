@@ -73,6 +73,16 @@ class IsAgent(_RolePermission):
     roles = (Role.AGENT,)
 
 
+class IsDriver(_RolePermission):
+    roles = (Role.DRIVER,)
+
+
+class IsFieldUser(_RolePermission):
+    """Agents and drivers (GPS pings)."""
+
+    roles = (Role.AGENT, Role.DRIVER)
+
+
 class IsCustomer(_RolePermission):
     roles = (Role.CUSTOMER,)
 

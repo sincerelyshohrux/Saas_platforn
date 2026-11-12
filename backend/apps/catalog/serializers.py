@@ -53,6 +53,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "image_url",
             "thumbnail_url",
             "category",
+            "weight_kg",
             "exclude_from_global_bonus",
             "is_active",
             "created_at",
@@ -85,6 +86,9 @@ class ProductWriteSerializer(serializers.Serializer):
     unit = serializers.ChoiceField(choices=Unit.choices, required=False)
     min_stock = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=0, required=False)
     category_id = serializers.UUIDField(required=False, allow_null=True)
+    weight_kg = serializers.DecimalField(
+        max_digits=10, decimal_places=3, min_value=0, max_value=100000, required=False, allow_null=True
+    )
     exclude_from_global_bonus = serializers.BooleanField(required=False)
     is_active = serializers.BooleanField(required=False)
 

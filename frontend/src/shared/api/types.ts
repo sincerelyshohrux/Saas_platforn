@@ -6,7 +6,7 @@ export type Quantity = string
 export type IsoDateTime = string
 export type Uuid = string
 
-export type Role = 'SUPER_ADMIN' | 'SHOP_ADMIN' | 'AGENT' | 'CUSTOMER'
+export type Role = 'SUPER_ADMIN' | 'SHOP_ADMIN' | 'AGENT' | 'DRIVER' | 'CUSTOMER'
 
 export interface Paginated<T> {
   count: number

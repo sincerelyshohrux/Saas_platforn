@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
 
+import type { FieldUserBase } from '../api'
 import { useCreateAgent, useResetAgentPassword, useUpdateAgent } from '../hooks'
 import type { Agent } from '../types'
 
@@ -20,19 +21,30 @@ export function AgentFormModal({
   open,
   agent,
   onClose,
+  base = 'agents',
 }: {
   open: boolean
   agent: Agent | null
   onClose: () => void
+  base?: FieldUserBase
 }) {
-  return open ? <AgentForm key={agent?.id ?? 'new'} agent={agent} onClose={onClose} /> : null
+  return open ? <AgentForm key={agent?.id ?? 'new'} agent={agent} onClose={onClose} base={base} /> : null
 }
 
-function AgentForm({ agent, onClose }: { agent: Agent | null; onClose: () => void }) {
+function AgentForm({
+  agent,
+  onClose,
+  base,
+}: {
+  agent: Agent | null
+  onClose: () => void
+  base: FieldUserBase
+}) {
   const { t } = useTranslation()
   const shopName = useAuthStore((state) => state.user?.shop_name ?? '')
-  const create = useCreateAgent()
-  const update = useUpdateAgent()
+  const create = useCreateAgent(base)
+  const update = useUpdateAgent(base)
+  const isDriver = base === 'drivers'
   const pending = create.isPending || update.isPending
   const [username, setUsername] = useState(agent?.username ?? '')
   const [fullName, setFullName] = useState(agent?.full_name ?? '')
@@ -74,16 +86,16 @@ function AgentForm({ agent, onClose }: { agent: Agent | null; onClose: () => voi
     return (
       <Modal
         open
-        title={t('agents.created_title')}
+        title={t(isDriver ? 'delivery.driver_created_title' : 'agents.created_title')}
         onClose={onClose}
         footer={<Button onClick={onClose}>{t('shops.temp_done')}</Button>}
       >
         <TempPasswordView
-          intro={t('agents.temp_intro')}
+          intro={t(isDriver ? 'delivery.driver_temp_intro' : 'agents.temp_intro')}
           username={created.username}
           password={created.password}
           shopName={shopName}
-          shareHeading={t('agents.share_heading')}
+          shareHeading={t(isDriver ? 'delivery.driver_share_heading' : 'agents.share_heading')}
         />
       </Modal>
     )
@@ -92,7 +104,11 @@ function AgentForm({ agent, onClose }: { agent: Agent | null; onClose: () => voi
   return (
     <Modal
       open
-      title={agent ? t('agents.edit_title') : t('agents.create_title')}
+      title={
+        agent
+          ? t(isDriver ? 'delivery.driver_edit_title' : 'agents.edit_title')
+          : t(isDriver ? 'delivery.driver_create_title' : 'agents.create_title')
+      }
       onClose={onClose}
       dismissible={!pending}
       footer={
@@ -148,10 +164,19 @@ function AgentForm({ agent, onClose }: { agent: Agent | null; onClose: () => voi
 }
 
 /** Confirmation → new one-time password, in one modal. */
-export function AgentResetModal({ agent, onClose }: { agent: Agent | null; onClose: () => void }) {
+export function AgentResetModal({
+  agent,
+  onClose,
+  base = 'agents',
+}: {
+  agent: Agent | null
+  onClose: () => void
+  base?: FieldUserBase
+}) {
   const { t } = useTranslation()
   const shopName = useAuthStore((state) => state.user?.shop_name ?? '')
-  const mutation = useResetAgentPassword()
+  const mutation = useResetAgentPassword(base)
+  const isDriver = base === 'drivers'
   const [password, setPassword] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   if (!agent) return null
@@ -199,11 +224,11 @@ export function AgentResetModal({ agent, onClose }: { agent: Agent | null; onClo
       {error && <Alert tone="error">{error}</Alert>}
       {password ? (
         <TempPasswordView
-          intro={t('agents.temp_intro')}
+          intro={t(isDriver ? 'delivery.driver_temp_intro' : 'agents.temp_intro')}
           username={agent.username}
           password={password}
           shopName={shopName}
-          shareHeading={t('agents.share_heading')}
+          shareHeading={t(isDriver ? 'delivery.driver_share_heading' : 'agents.share_heading')}
         />
       ) : (
         <p className="text-sm">{t('agents.reset_text', { name: agent.full_name || agent.username })}</p>

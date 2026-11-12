@@ -5,6 +5,7 @@ from . import views
 
 router = SimpleRouter()
 router.register("agents", views.AgentViewSet, basename="agents")
+router.register("drivers", views.DriverViewSet, basename="drivers")
 
 # Fixed routes come BEFORE the router so they are never treated as an agent id.
 urlpatterns = [

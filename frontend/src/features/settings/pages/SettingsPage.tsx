@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { REGIONS } from '@/features/admin/types'
 import { ChangePasswordForm } from '@/features/auth/components/ChangePasswordForm'
 import { useAuthStore } from '@/features/auth/store'
+import { TelegramLinkPanel } from '@/features/telegram/components/TelegramLinkPanel'
 import { toApiError } from '@/shared/api/errors'
 import { errorMessage } from '@/shared/i18n'
 import { applyLanguage, LANGUAGE_LABELS, LANGUAGES, type Language } from '@/shared/i18n/language'
@@ -209,7 +210,9 @@ function ShopSection() {
 
 export default function SettingsPage() {
   const { t } = useTranslation()
-  const isShopAdmin = useAuthStore((state) => state.user?.role === 'SHOP_ADMIN')
+  const role = useAuthStore((state) => state.user?.role)
+  const isShopAdmin = role === 'SHOP_ADMIN'
+  const canLinkTelegram = role === 'SHOP_ADMIN' || role === 'AGENT' || role === 'DRIVER'
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
@@ -217,6 +220,7 @@ export default function SettingsPage() {
         <ProfileSection />
         <SecuritySection />
       </div>
+      {canLinkTelegram && <TelegramLinkPanel />}
       {isShopAdmin && <SubscriptionPanel />}
       {isShopAdmin && <ShopSection />}
     </div>

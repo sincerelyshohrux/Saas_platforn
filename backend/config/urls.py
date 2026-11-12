@@ -20,6 +20,10 @@ api_v1 = [
     path("", include("apps.orders.urls")),
     path("", include("apps.analytics.urls")),
     path("", include("apps.agents.urls")),
+    path("", include("apps.delivery.urls")),
+    path("", include("apps.telegram_bot.urls")),
+    path("", include("apps.billing.urls")),
+    path("", include("apps.assistant.urls")),
 ]
 
 urlpatterns = [

@@ -33,3 +33,7 @@ class SuperAdminFactory(UserFactory):
 
 class AgentFactory(UserFactory):
     role = Role.AGENT
+
+
+class DriverFactory(UserFactory):
+    role = Role.DRIVER

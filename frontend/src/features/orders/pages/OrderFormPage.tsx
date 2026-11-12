@@ -28,6 +28,7 @@ import { formatQuantity, isPositiveQuantity, parseQuantityInput, type Unit } fro
 
 import { getReceipt } from '../api'
 import { CustomerPicker, type PickedCustomer } from '../components/CustomerPicker'
+import { ProductBrowser } from '../components/ProductBrowser'
 import { useCreateOrder, useEditOrder, useOrder, useOrderPreview } from '../hooks'
 import { queueDraft } from '../offlineSync'
 import type { OrderDetail } from '../types'
@@ -362,6 +363,11 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
               </div>
             )}
           </section>
+
+          <ProductBrowser
+            inCart={new Map(rows.map((row) => [row.productId, row.quantity]))}
+            onAdd={addProduct}
+          />
         </div>
 
         <Panel title={t('orders.summary')}>

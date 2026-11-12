@@ -5,4 +5,5 @@ class Role:
     SUPER_ADMIN = "SUPER_ADMIN"
     SHOP_ADMIN = "SHOP_ADMIN"
     AGENT = "AGENT"
+    DRIVER = "DRIVER"
     CUSTOMER = "CUSTOMER"

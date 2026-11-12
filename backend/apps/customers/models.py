@@ -35,6 +35,14 @@ class Customer(TenantModel):
     location_accuracy = models.PositiveIntegerField(null=True, blank=True)  # metres
     telegram_id = models.BigIntegerField(null=True, blank=True)
     telegram_username = models.CharField(max_length=64, blank=True)
+    # CUSTOMER login used by the Telegram Mini App (created on first Mini App sign-in).
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="customer_profile",
+    )
     balance = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     last_order_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=500, blank=True)

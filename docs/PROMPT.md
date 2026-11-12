@@ -436,7 +436,7 @@ CI (GitHub Actions): backend ruff + pytest with a PostgreSQL and Redis service; 
 
 # 13. DELIVERY PLAN (ONE phase at a time; wait for my "next")
 
-Status (2026-11-10): phases 0, 1, 2, 3, 4 (+ 4.1: categories, bulk/Excel bonuses, subscription discounts and gift days), 5 (orders), 6 (analytics), 7 (agents) done, plus the navy-glass design system and phase 2.6 (map location picker, strong passwords, Settings, uz/ru/en). Next: phase 8 (delivery). Every phase delivers backend + frontend + tests for its scope.
+Status (2026-11-12): phases 0, 1, 2, 3, 4 (+ 4.1: categories, bulk/Excel bonuses, subscription discounts and gift days), 5 (orders), 6 (analytics), 7 (agents), 8 (delivery), 9 (Telegram bot, Mini App, realtime), 10 (subscription payments by invoice + receipt, AI assistant with ready questions; LLM not connected yet) done, plus the navy-glass design system and phase 2.6 (map location picker, strong passwords, Settings, uz/ru/en). Next: hardening and launch prep; connect an LLM provider to the assistant after launch. Every phase delivers backend + frontend + tests for its scope.
 
 0. **Foundation**: monorepo, Docker Compose (db, redis, minio), settings (base/dev/test/prod), `core` app (TenantModel, UUIDv7, money/quantity helpers, uniform errors, pagination, auth class skeleton, idempotency, audit service), pytest on PostgreSQL, CI, frontend skeleton (Vite, router, providers, i18n, Tailwind, UI kit base, API client with single-flight refresh), `docs/DECISIONS.md`.
 1. **Auth and shops**: User, login/refresh/logout/me/change-password, lockout, token_version, super admin shops CRUD + reset password + block + subscription (+ payments), layouts, login/change-password/403/404/blocked pages, super admin Shops screen.

@@ -7,7 +7,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.services import reset_password
 from apps.core.dates import TASHKENT
-from apps.core.permissions import IsAgent, IsShopAdmin
+from apps.core.permissions import IsFieldUser, IsShopAdmin
+from apps.core.roles import Role
 
 from . import services
 from .serializers import (
@@ -44,6 +45,7 @@ class AgentViewSet(
 
     permission_classes = [IsShopAdmin]
     serializer_class = AgentSerializer
+    role = Role.AGENT
     search_fields = ["username", "full_name", "phone"]
     ordering_fields = ["full_name", "username", "created_at"]
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -51,7 +53,7 @@ class AgentViewSet(
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return services.agents_of(None).none()
-        queryset = services.agents_of(self.request.user.shop_id).select_related("last_location")
+        queryset = services.agents_of(self.request.user.shop_id, self.role).select_related("last_location")
         active = self.request.query_params.get("is_active")
         if active in ("true", "false"):
             queryset = queryset.filter(is_active=active == "true")
@@ -61,7 +63,9 @@ class AgentViewSet(
     def create(self, request, *args, **kwargs):
         serializer = AgentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        agent, temp_password = services.create_agent(request.user, serializer.validated_data, request)
+        agent, temp_password = services.create_agent(
+            request.user, serializer.validated_data, request, role=self.role
+        )
         return Response(
             {"agent": AgentSerializer(agent).data, "temp_password": temp_password},
             status=status.HTTP_201_CREATED,
@@ -144,7 +148,7 @@ class LiveLocationsView(APIView):
 class LocationPingView(APIView):
     """Agent device → server, every 60 s while the app is open. Pings < 30 s apart are ignored."""
 
-    permission_classes = [IsAgent]
+    permission_classes = [IsFieldUser]
 
     @extend_schema(request=LocationInputSerializer, responses={204: None})
     def post(self, request):
@@ -155,3 +159,9 @@ class LocationPingView(APIView):
             request.user, data["latitude"], data["longitude"], data["accuracy"], data.get("recorded_at")
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DriverViewSet(AgentViewSet):
+    """Drivers (role DRIVER): same management as agents — one-time password, reset, block."""
+
+    role = Role.DRIVER

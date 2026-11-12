@@ -10,6 +10,7 @@ class RoleChoices(models.TextChoices):
     SUPER_ADMIN = Role.SUPER_ADMIN, "Super admin"
     SHOP_ADMIN = Role.SHOP_ADMIN, "Do'kon admini"
     AGENT = Role.AGENT, "Agent"
+    DRIVER = Role.DRIVER, "Haydovchi"
     CUSTOMER = Role.CUSTOMER, "Mijoz"
 
 

@@ -19,6 +19,7 @@ import { compareMoney, formatMoney } from '@/shared/utils/money'
 import { formatPhone } from '@/shared/utils/phone'
 
 import { CustomerOrders } from '@/features/orders/components/CustomerOrders'
+import { CustomerTelegramCard } from '@/features/telegram/components/CustomerTelegramCard'
 
 import { BalanceBadge } from '../components/BalanceBadge'
 import { CustomerFormModal } from '../components/CustomerFormModal'
@@ -238,7 +239,15 @@ export default function CustomerDetailPage() {
             </div>
             <div>
               <dt className="text-xs text-muted">{t('customers.telegram')}</dt>
-              <dd>{data.telegram_username ? `@${data.telegram_username}` : '—'}</dd>
+              <dd>
+                {isAdmin ? (
+                  <CustomerTelegramCard customer={data} />
+                ) : data.telegram_username ? (
+                  `@${data.telegram_username}`
+                ) : (
+                  '—'
+                )}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted">{t('customers.location')}</dt>

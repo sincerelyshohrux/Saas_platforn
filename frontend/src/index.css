@@ -125,3 +125,17 @@
   color: var(--muted);
   border-color: var(--line);
 }
+
+/* Numbered stop pins: the number sits on the marker without a tooltip bubble. */
+.location-map .leaflet-tooltip.stop-number {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0;
+}
+.location-map .leaflet-tooltip.stop-number::before {
+  display: none;
+}

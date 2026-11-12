@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "django_filters",
     "corsheaders",
     "drf_spectacular",
+    "channels",
     # local
     "apps.core",
     "apps.shops",
@@ -58,6 +59,11 @@ INSTALLED_APPS = [
     "apps.orders",
     "apps.analytics",
     "apps.agents",
+    "apps.delivery",
+    "apps.realtime",
+    "apps.telegram_bot",
+    "apps.billing",
+    "apps.assistant",
 ]
 
 MIDDLEWARE = [
@@ -153,7 +159,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
-        "rest_framework.filters.SearchFilter",
+        "apps.core.search.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -168,6 +174,7 @@ REST_FRAMEWORK = {
         "login_ip": "20/min",
         "tma_auth": "30/min",
         "burst": "120/min",
+        "assistant": "20/min",
     },
     "NUM_PROXIES": int(env("NUM_PROXIES", "0")),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
@@ -193,13 +200,19 @@ REFRESH_COOKIE_SECURE = True
 REFRESH_COOKIE_SAMESITE = "Strict"
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Savdo SaaS API",
+    "TITLE": "Karvon API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "OrderStatusEnum": "apps.orders.models.OrderStatus",
         "OrderStatusChangeEnum": ["confirmed", "delivered", "cancelled"],
+        "VehicleKindEnum": "apps.delivery.models.VehicleKind",
+        "TripStatusEnum": "apps.delivery.models.TripStatus",
+        "StopStatusEnum": "apps.delivery.models.StopStatus",
+        "FailureReasonEnum": "apps.delivery.models.FailureReason",
+        "PaymentRequestStatusEnum": "apps.billing.models.RequestStatus",
+        "AssistantIntentEnum": "apps.assistant.tools.QUICK_INTENTS",
     },
 }
 
@@ -238,6 +251,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.analytics.tasks.recompute_recent_days",
         "schedule": crontab(hour=3, minute=15),
     },
+    "telegram-subscription-reminders": {
+        "task": "apps.telegram_bot.tasks.subscription_reminders",
+        "schedule": crontab(hour=9, minute=0),
+    },
 }
 # Recompute statistics right after an order commits (dev/test, eager Celery). Production relies on beat.
 STATS_RECOMPUTE_ON_COMMIT = env("STATS_RECOMPUTE_ON_COMMIT", "0") == "1"
@@ -259,6 +276,36 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "INFO"},
     "loggers": {"django.request": {"level": "WARNING"}},
 }
+
+# Channels (dashboard WebSocket). Redis in dev/prod; tests use the in-memory layer.
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            # redis-py 8 defaults socket_timeout to 5 s, the same as channels_redis' blocking-read window
+            # (BZPOPMIN 5 s): idle sockets then die with 1011. Give reads clear headroom.
+            "hosts": [{"address": REDIS_URL, "socket_timeout": 15}],
+            "capacity": 1000,
+            "expiry": 30,
+        },
+    }
+}
+
+# Telegram bot + Mini App (Phase 9). The token is a secret: only in .env, never logged.
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", "")
+# Public HTTPS address of the Mini App page (tma.html); empty = no "open shop" button yet.
+TELEGRAM_MINIAPP_URL = env("TELEGRAM_MINIAPP_URL", "")
+TELEGRAM_INITDATA_MAX_AGE = 3600
+TELEGRAM_LINK_TTL_MINUTES = 15
+TELEGRAM_INVITE_TTL_DAYS = 7
+TMA_ACCESS_LIFETIME_SECONDS = 15 * 60
+TMA_REFRESH_LIFETIME_SECONDS = 24 * 3600
+
+# AI assistant (Phase 10). Off until launch: "none" = quick questions only, free text answers 503.
+ASSISTANT_PROVIDER = env("ASSISTANT_PROVIDER", "none")
+ASSISTANT_API_KEY = env("ASSISTANT_API_KEY", "")
 
 # Receipt PDF fonts (TTF covering Uzbek Latin + Cyrillic); empty = auto-detect.
 RECEIPT_FONT_REGULAR = env("RECEIPT_FONT_REGULAR", "")

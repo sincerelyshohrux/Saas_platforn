@@ -245,11 +245,30 @@ class PricingSerializer(serializers.ModelSerializer):
     discount_1y = serializers.DecimalField(**_PERCENT, required=False)
     monthly_price = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
     quotes = serializers.SerializerMethodField()
+    pay_card_number = serializers.CharField(max_length=19, required=False, allow_blank=True)
+    pay_card_holder = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    pay_details = serializers.CharField(max_length=1000, required=False, allow_blank=True)
 
     class Meta:
         model = PlatformPricing
-        fields = ["monthly_price", "discount_3m", "discount_6m", "discount_1y", "quotes", "updated_at"]
+        fields = [
+            "monthly_price",
+            "discount_3m",
+            "discount_6m",
+            "discount_1y",
+            "pay_card_number",
+            "pay_card_holder",
+            "pay_details",
+            "quotes",
+            "updated_at",
+        ]
         read_only_fields = ["quotes", "updated_at"]
+
+    def validate_pay_card_number(self, value: str) -> str:
+        digits = re.sub(r"[\s-]", "", value)
+        if digits and not re.fullmatch(r"\d{16}", digits):
+            raise serializers.ValidationError("Karta raqami 16 ta raqamdan iborat bo'lishi kerak.")
+        return " ".join(digits[i : i + 4] for i in range(0, len(digits), 4))
 
     def get_quotes(self, current: PlatformPricing) -> list[dict]:
         from .pricing import all_quotes

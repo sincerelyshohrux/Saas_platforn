@@ -14,6 +14,19 @@ def _clear_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def tg_outbox(monkeypatch):
+    """Never call the real Telegram API in tests: every Bot API call is recorded here as (method, payload)."""
+    calls: list[tuple[str, dict]] = []
+
+    def fake_post(method, payload, timeout):
+        calls.append((method, payload))
+        return {"message_id": len(calls)} if method == "sendMessage" else True
+
+    monkeypatch.setattr("apps.telegram_bot.bot_api._post", fake_post)
+    return calls
+
+
 @pytest.fixture
 def api_client() -> APIClient:
     return APIClient()

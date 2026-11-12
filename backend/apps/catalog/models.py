@@ -34,6 +34,8 @@ class Product(TenantModel):
     min_stock = models.DecimalField(max_digits=14, decimal_places=3, default=0)
     image = models.CharField(max_length=255, blank=True)  # storage path of the 768px WebP
     thumbnail = models.CharField(max_length=255, blank=True)  # storage path of the 256px WebP
+    # Optional, per unit of sale: used to plan delivery trips against vehicle capacity.
+    weight_kg = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
     category = models.ForeignKey(
         Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="products"
     )

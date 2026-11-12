@@ -11,6 +11,8 @@ export interface Customer {
   longitude: string | null
   location_accuracy: number | null
   telegram_username: string
+  /** The customer opened a Telegram invite and uses the Mini App. */
+  telegram_linked: boolean
   /** Absent for agents. Signed: > 0 debt, < 0 advance. */
   balance?: Money
   last_order_at: IsoDateTime | null

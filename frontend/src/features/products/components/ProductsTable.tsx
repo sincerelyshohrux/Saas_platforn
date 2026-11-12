@@ -177,7 +177,13 @@ export function ProductsTable({
                   </td>
                   {canEdit && (
                     <td className="px-4 py-2 text-right whitespace-nowrap text-muted tabular-nums">
-                      {formatMoney(product.cost_price)}
+                      {product.cost_price && Number(product.cost_price) > 0 ? (
+                        formatMoney(product.cost_price)
+                      ) : (
+                        <span title={t('products.cost_missing')}>
+                          <Badge tone="warning">{t('products.cost_missing_short')}</Badge>
+                        </span>
+                      )}
                     </td>
                   )}
                   <td className="px-4 py-2">

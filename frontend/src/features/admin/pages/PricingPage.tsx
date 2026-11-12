@@ -127,6 +127,8 @@ function PricingForm({ pricing }: { pricing: Pricing }) {
         </form>
       </Panel>
 
+      <PaymentDetailsForm pricing={pricing} />
+
       <Panel title={t('pricing.preview_title')} subtitle={t('pricing.preview_subtitle')}>
         <div className="overflow-x-auto px-2 pb-3">
           <table className="w-full text-left text-sm">
@@ -167,5 +169,82 @@ function PricingForm({ pricing }: { pricing: Pricing }) {
         </div>
       </Panel>
     </div>
+  )
+}
+
+/** Where shops send subscription money; shown on every invoice. Empty → shops see "contact the owner". */
+function PaymentDetailsForm({ pricing }: { pricing: Pricing }) {
+  const { t } = useTranslation()
+  const mutation = useUpdatePricing()
+  const [card, setCard] = useState(pricing.pay_card_number)
+  const [holder, setHolder] = useState(pricing.pay_card_holder)
+  const [details, setDetails] = useState(pricing.pay_details)
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const enabled =
+    Number(pricing.monthly_price) > 0 && Boolean(pricing.pay_card_number || pricing.pay_details.trim())
+
+  async function save() {
+    setNotice(null)
+    try {
+      await mutation.mutateAsync({
+        pay_card_number: card,
+        pay_card_holder: holder.trim(),
+        pay_details: details.trim(),
+      })
+      setNotice({ tone: 'success', text: t('settings.saved') })
+    } catch (error) {
+      const apiError = toApiError(error)
+      setNotice({
+        tone: 'error',
+        text: Object.values(apiError.fields).flat()[0] ?? errorMessage(apiError.code, apiError.message),
+      })
+    }
+  }
+
+  return (
+    <Panel title={t('billing.details_title')} subtitle={t('billing.details_subtitle')}>
+      <form
+        className="flex flex-col gap-4 px-5 pb-5"
+        data-testid="payment-details-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
+        {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+        <Alert tone={enabled ? 'success' : 'info'}>
+          {enabled ? t('billing.online_on') : t('billing.online_off')}
+        </Alert>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label={t('billing.card')}
+            inputMode="numeric"
+            placeholder="8600 0000 0000 0000"
+            value={card}
+            onChange={(event) => setCard(event.target.value)}
+          />
+          <Input
+            label={t('billing.card_holder')}
+            maxLength={100}
+            value={holder}
+            onChange={(event) => setHolder(event.target.value)}
+          />
+        </div>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">{t('billing.bank_details')}</span>
+          <textarea
+            rows={4}
+            maxLength={1000}
+            className="rounded-xl border border-line bg-field p-3 text-sm outline-none focus:border-brand-500"
+            placeholder={t('billing.bank_placeholder')}
+            value={details}
+            onChange={(event) => setDetails(event.target.value)}
+          />
+        </label>
+        <Button type="submit" className="self-start" loading={mutation.isPending}>
+          {t('common.save')}
+        </Button>
+      </form>
+    </Panel>
   )
 }

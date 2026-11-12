@@ -20,3 +20,11 @@ LOGGING = {"version": 1, "disable_existing_loggers": False}
 
 # Tests call the pipeline explicitly (and one test enables this with override).
 STATS_RECOMPUTE_ON_COMMIT = False
+
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+
+# Tests never use the developer's real bot (.env); outgoing calls are captured by a conftest fixture.
+TELEGRAM_BOT_TOKEN = "123456:TEST-TOKEN"
+TELEGRAM_BOT_USERNAME = "KarvonTestBot"
+TELEGRAM_WEBHOOK_SECRET = "test-webhook-secret"
+TELEGRAM_MINIAPP_URL = "https://miniapp.test/tma.html"

@@ -1,5 +1,61 @@
 # Changelog
 
+## Phase 10 — Subscription payments and AI assistant (2026-11-12)
+
+Backend
+- `billing` app: provider-agnostic invoice + receipt flow, no payment gateway yet. Shop admin picks a period → invoice with the price snapshot and a unique reference `KRV-XXXXXX` → pays by card/bank transfer in any banking app → uploads the receipt (image re-encoded to WebP, or PDF; 5 MB; stored privately, served only through the API with `no-store`) → super admin approves (subscription extended through the existing `extend_subscription`, payment linked, Telegram ✅ to the shop admin) or rejects with a reason (Telegram ❌). One open invoice per shop; works with an expired plan.
+- Endpoints: `/shop/billing/`, `/shop/billing/requests/` (create, `receipt`, `cancel`), `/admin/payment-requests/` (queue, `file`, `approve`, `reject`).
+- Platform pricing gets the payment details (card number normalised to `8600 1234 5678 9012`, holder, bank details); online payment is on only when a price and details are set.
+- `assistant` app: read-only, shop-scoped tools (sales summary, today's orders, top debtors, low stock, top products, agent sales, customer balance lookup) behind `/shop/assistant/` (`quick`, `customer`, `ask`). No LLM is connected: `ASSISTANT_PROVIDER=none` by default and free-text questions answer 503 `assistant_not_configured`. The provider seam (`apps/assistant/providers.py`) takes the same tools when a model is added.
+- Apostrophe-insensitive search everywhere (`core.search`): `G'ayrat`, `Gʻayrat`, `G‘ayrat`… all find the same name in customers, products, debtors, orders, product autocomplete, the Mini App catalog and the assistant (project-wide `SearchFilter` subclass + `text_contains`).
+- Migrations: `shops 0004` (payment details), `billing 0001`.
+- 718 backend tests (was 669).
+
+Frontend
+- Settings → Subscription: "Online payment" panel (period choice, invoice with copy buttons, steps, receipt upload, review status polling, rejection reason).
+- Owner panel: "Payments" page (queue / all, receipt preview, approve / reject) with a menu badge of receipts waiting; payment details form on the pricing page; the read-only banner points to Settings → Subscription.
+- "AI assistant" page for shop admins: six ready-question buttons, customer balance search, free-text box disabled with a "not connected yet" note.
+- New order page: tap-to-add product catalog under the cart (category chips, tiles with price and stock, +1 per tap, quantity badge).
+- Products: warning in the product form and a "No cost" badge in the table when the cost price is 0 (profit would otherwise be overstated).
+- 177 frontend tests.
+
+Verified in the browser: assistant answers on the QA shop (sales, debtors, low stock, today, agents, customer lookup); invoice → receipt upload → approval (via the admin API) → plan extended by 3 months on the shop's screen. Fixed during testing: customer lookup missed `Gʻayrat` when typed as `G'ayrat`. Not checked in the browser: the owner's Payments page (needs a super-admin login).
+
+## Phase 9 — Telegram bot, Mini App, realtime (2026-11-11)
+
+Backend
+- `telegram_bot` app (bot @UzKarvon_bot, Bot API over stdlib HTTPS): webhook `/telegram/webhook/<secret>/` (secret in the path and in the `X-Telegram-Bot-Api-Secret-Token` header, each update handled once), `manage.py telegram_bot info|poll|set-webhook|delete-webhook` (`poll` = local development without a public URL).
+- Staff linking: `/telegram/link/` (GET status, POST one-time 15-minute deep link, DELETE) for shop admins, agents and drivers. Linked admins get a message for every new order (in their language, author excluded); linked drivers/agents can share Telegram Live Location, saved as GPS pings. Subscription reminders 7/3/1 days before expiry (beat, 09:00).
+- Customer invites: `/customers/{id}/telegram-invite/` (one-time, 7 days, QR code as SVG) and `/customers/{id}/telegram/` DELETE. Strangers who open the bot only get "ask your shop for an invite".
+- Mini App API `/tma/*`: `auth` (initData HMAC, max age 1 h → 15-minute access + 1-day rotating refresh), `refresh`, `me`, `categories`, `products` (no cost price, no stock — only `in_stock`), `cart/preview/` (only a `short` flag, never the stock), `orders` (list/detail/create with Idempotency-Key; location required, saved to the customer when they had no pin).
+- Realtime: Django Channels WebSocket `/ws/shop/` for shop admins (token in the first message, 4401/4403 close codes), event `order.new` published after commit for every order; dev `runserver` serves ASGI through daphne.
+- 669 backend tests (was 599).
+
+Frontend
+- Settings: "Telegram bot" card (link with deep link + copy, waits for the bot and shows "linked", unlink).
+- Customer page (admin): Telegram status, invite modal with QR, copy and "Send in Telegram", unlink.
+- Shop admin: new-order toasts with a beep, orders badge in the menu (clears on the orders page), lists and analytics refresh; WebSocket with backoff and a 15-second `/orders/live/` fallback while it is down.
+- Telegram Mini App (`tma.html`, separate Vite entry): catalog with search, categories and steppers, cart with server preview, bonus and "may be short" hints, comment, checkout with map/GPS location and address, Telegram MainButton/BackButton, my orders and order detail, balance. Language and theme follow Telegram; tokens only in memory; cart saved per shop on the device.
+- 177 frontend tests (was 173).
+
+Verified in the browser: staff link panel (link → bot confirmation detected → unlink), customer invite with a scannable QR, Mini App opened with Telegram-signed data on a phone-sized screen → catalog → cart → checkout → order #5 placed, admin toast + badge over the WebSocket, badge cleared on the orders page, balance tab. Fixed during testing: QR code not rendering (SVG had no namespace), cart preview exposing exact stock to customers, WebSocket dropping every ~10 s (redis-py 8 default 5 s socket timeout vs the channel layer's 5 s blocking read), balance hint wording. Not tested with a real Telegram client (needs an HTTPS tunnel, see README).
+
+## Phase 8 — Delivery (2026-11-11)
+
+Backend
+- New role `DRIVER` (`IsDriver`, `IsFieldUser`); drivers are managed at `/drivers/` like agents (one-time password, block, reset) and send GPS pings to the same endpoint. `Product.weight_kg` (optional) for trip load.
+- `delivery` app: `Vehicle` (normalized plate, name, kind, capacity, default driver), `DeliveryTrip` (per-shop number, date, vehicle, driver, status planned → in_progress → completed/cancelled), `DeliveryStop` (one active stop per order, failure reason, collected cash, GPS proof), `CashHandover`.
+- Admin API: `/vehicles/`, `/delivery/queue/` (confirmed orders not on a trip, with weight and pin), `/delivery/trips/` (+ `reorder`, `auto-order`, `cancel`, `cash-handover`, `track`), `/delivery/live/?date=`.
+- Driver API: `/driver/trips/`, `start`, `/driver/stops/{id}/arrive|deliver|fail|set-location/`. Deliver writes the PAYMENT entry, marks the order delivered and the stats day dirty; fail returns the order to the queue.
+- 599 backend tests (was 575).
+
+Frontend
+- Shop admin "Yetkazib berish" page: KPIs, live map (stops coloured by status, drivers, track), trips list, trip planner (queue with weight/pin warnings, load vs capacity), trip modal (▲▼ reorder, auto-order, edit, cancel, cash handover), vehicles and drivers tabs. Product form has weight.
+- Driver app (`/driver`, mobile first): today's trips, start trip, stop cards with call / Yandex Navigator / Yandex Maps / Google Maps links, items, amount to collect and customer balance, arrive, set the customer's pin from GPS, deliver (amount ≤ order debt), fail with reason; GPS ping every 60 s.
+- 173 frontend tests (was 171).
+
+Verified in the browser: vehicle (plate normalized) and driver creation, trip planning and auto-order (pinned stop first) and manual reorder, driver login on a phone-sized screen, start → arrive → set pin → deliver with cash (over-amount refused) → fail with reason → trip auto-completed and customer data hidden, admin cash handover with a shortfall, KPIs and map. Fixed during testing: driver buttons overflowing on phones, a customer's advance shown as negative debt, action errors shown off-screen and "no GPS" shown as an unknown error, a stray "—" for empty addresses, the one-time-password note mentioning "admin" for agents/drivers. Browser location API stubbed (no real device).
+
 ## Phase 7 — Agents (2026-11-11)
 
 Backend

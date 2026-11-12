@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useMySubscription } from '@/features/admin/hooks'
 import type { SubscriptionStatus } from '@/features/admin/types'
+import { PayPanel } from '@/features/billing/components/PayPanel'
 import { Alert } from '@/shared/ui/Alert'
 import { Badge } from '@/shared/ui/Badge'
 import { Panel } from '@/shared/ui/PageHeader'
@@ -66,7 +67,7 @@ export function SubscriptionPanel() {
                 ))}
               </div>
             )}
-            {priced && <p className="text-xs text-muted">{t('subscription.how_to_pay')}</p>}
+            {priced && data.status !== 'unlimited' && <PayPanel quotes={data.quotes} />}
 
             {data.payments.length > 0 && (
               <div className="overflow-x-auto">

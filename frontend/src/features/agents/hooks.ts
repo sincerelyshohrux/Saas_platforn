@@ -12,16 +12,20 @@ import {
   resetAgentPassword,
   toggleAgent,
   updateAgent,
+  type FieldUserBase,
 } from './api'
 import type { AgentInput } from './types'
 
 export const agentKeys = { all: ['agents'] as const }
 const LIVE_INTERVAL = 15_000
 
-export function useAgents(params: { page: number; page_size: number; search?: string }) {
+export function useAgents(
+  params: { page: number; page_size: number; search?: string },
+  base: FieldUserBase = 'agents',
+) {
   return useQuery({
-    queryKey: [...agentKeys.all, 'list', params],
-    queryFn: () => listAgents(params),
+    queryKey: [...agentKeys.all, base, 'list', params],
+    queryFn: () => listAgents(params, base),
     placeholderData: keepPreviousData,
   })
 }
@@ -65,25 +69,25 @@ function useInvalidateAgents() {
   return () => queryClient.invalidateQueries({ queryKey: agentKeys.all })
 }
 
-export function useCreateAgent() {
+export function useCreateAgent(base: FieldUserBase = 'agents') {
   const invalidate = useInvalidateAgents()
-  return useMutation({ mutationFn: (input: AgentInput) => createAgent(input), onSuccess: invalidate })
+  return useMutation({ mutationFn: (input: AgentInput) => createAgent(input, base), onSuccess: invalidate })
 }
 
-export function useUpdateAgent() {
+export function useUpdateAgent(base: FieldUserBase = 'agents') {
   const invalidate = useInvalidateAgents()
   return useMutation({
     mutationFn: ({ id, input }: { id: Uuid; input: Pick<AgentInput, 'full_name' | 'phone'> }) =>
-      updateAgent(id, input),
+      updateAgent(id, input, base),
     onSuccess: invalidate,
   })
 }
 
-export function useToggleAgent() {
+export function useToggleAgent(base: FieldUserBase = 'agents') {
   const invalidate = useInvalidateAgents()
-  return useMutation({ mutationFn: toggleAgent, onSuccess: invalidate })
+  return useMutation({ mutationFn: (id: Uuid) => toggleAgent(id, base), onSuccess: invalidate })
 }
 
-export function useResetAgentPassword() {
-  return useMutation({ mutationFn: resetAgentPassword })
+export function useResetAgentPassword(base: FieldUserBase = 'agents') {
+  return useMutation({ mutationFn: (id: Uuid) => resetAgentPassword(id, base) })
 }

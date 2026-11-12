@@ -11,6 +11,7 @@ const base = {
   unit: 'dona' as const,
   min_stock: '',
   category_id: '',
+  weight_kg: '',
   exclude_from_global_bonus: false,
   is_active: true,
 }

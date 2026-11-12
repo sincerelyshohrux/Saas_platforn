@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from functools import partial
 from uuid import UUID
 
 from django.db import transaction
@@ -33,6 +34,7 @@ from apps.debts.services import add_debt_entry, lock_customer
 from apps.inventory.models import MovementKind
 from apps.inventory.services import StockChange, apply_stock_changes, shortage_message
 
+from .events import order_created
 from .models import (
     Order,
     OrderCounter,
@@ -62,6 +64,8 @@ TRANSITIONS: dict[str, set[str]] = {
 
 
 def source_for(user) -> str:
+    if user.role == Role.CUSTOMER:
+        return OrderSource.TELEGRAM
     return OrderSource.AGENT if user.role == Role.AGENT else OrderSource.ADMIN
 
 
@@ -312,6 +316,11 @@ def create_order(user, data: dict, request=None) -> Order:
         created_by=user,
         source=source_for(user),
         comment=(data.get("comment") or "")[:500],
+        # Delivery point sent by the customer from the Telegram Mini App (empty for staff orders).
+        latitude=data.get("latitude"),
+        longitude=data.get("longitude"),
+        location_accuracy=data.get("location_accuracy"),
+        address=(data.get("address") or "")[:300],
         total=cart.total,
         paid_amount=paid,
         debt_amount=cart.total - paid,
@@ -332,6 +341,8 @@ def create_order(user, data: dict, request=None) -> Order:
     customer.save(update_fields=["last_order_at", "updated_at"])
     if tashkent_date(order.created_at) != sale_day:  # crossed midnight between the two calls
         mark_dirty(order.shop_id, tashkent_date(order.created_at))
+    # Dashboard push + Telegram notification, only once the order is really committed.
+    transaction.on_commit(partial(order_created, order.id))
     record(
         "order.created",
         user=user,
@@ -345,10 +356,46 @@ def create_order(user, data: dict, request=None) -> Order:
 # ---------------------------------------------------------------------------------------------- access
 
 
+@transaction.atomic
+def create_telegram_order(user, customer: Customer, data: dict, request=None) -> Order:
+    """Mini App order: the customer's own, unpaid, with the delivery point they chose on the map.
+
+    If the customer has no pin yet, that point becomes their pin (used by delivery planning)."""
+    order = create_order(
+        user,
+        {
+            "customer_id": customer.id,
+            "items": data["items"],
+            "paid_amount": 0,
+            "comment": data.get("comment") or "",
+            "latitude": data["latitude"],
+            "longitude": data["longitude"],
+            "location_accuracy": data.get("accuracy"),
+            "address": data.get("address") or "",
+        },
+        request,
+    )
+    if customer.latitude is None:
+        changes = {
+            "latitude": data["latitude"],
+            "longitude": data["longitude"],
+            "location_accuracy": data.get("accuracy"),
+            "updated_at": timezone.now(),
+        }
+        if not customer.address and data.get("address"):
+            changes["address"] = data["address"][:300]
+        Customer.objects.filter(pk=customer.pk).update(**changes)
+    return order
+
+
 def visible_orders(user):
     queryset = Order.objects.filter(shop_id=user.shop_id)
     if user.role == Role.AGENT:
         queryset = queryset.filter(created_by=user)
+    elif user.role == Role.CUSTOMER:
+        queryset = queryset.filter(customer__user=user)
+    elif user.role != Role.SHOP_ADMIN:
+        queryset = queryset.none()
     return queryset
 
 
@@ -456,6 +503,9 @@ def _cancel(order: Order, user) -> None:
         add_debt_entry(customer, DebtKind.SALE_REVERSAL, order.total, user=user, note=note, order=order)
     order.new_balance = customer.balance
     order.cancelled_at = timezone.now()
+    from apps.delivery.services import release_order
+
+    release_order(order)
     mark_dirty(order.shop_id, tashkent_date(order.created_at))
 
 

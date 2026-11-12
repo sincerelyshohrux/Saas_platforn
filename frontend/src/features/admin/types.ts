@@ -112,11 +112,23 @@ export interface Pricing {
   discount_3m: string
   discount_6m: string
   discount_1y: string
+  pay_card_number: string
+  pay_card_holder: string
+  pay_details: string
   quotes: PriceQuote[]
   updated_at: string
 }
 
-export type PricingInput = Pick<Pricing, 'monthly_price' | 'discount_3m' | 'discount_6m' | 'discount_1y'>
+export type PricingInput = Pick<
+  Pricing,
+  | 'monthly_price'
+  | 'discount_3m'
+  | 'discount_6m'
+  | 'discount_1y'
+  | 'pay_card_number'
+  | 'pay_card_holder'
+  | 'pay_details'
+>
 
 export interface SubscriptionPaymentRow {
   id: Uuid

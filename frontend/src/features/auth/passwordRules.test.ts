@@ -34,5 +34,7 @@ describe('checkPassword', () => {
     expect(failed('')).toHaveLength(9)
     expect(strengthScore(checkPassword('', ctx))).toBe(0)
     expect(strengthScore(checkPassword('Kuchli-Parol-2026', ctx))).toBe(4)
+    // Only the special character missing: amber, not the full green bar.
+    expect(strengthScore(checkPassword('KuchliParol2026', ctx))).toBe(3)
   })
 })

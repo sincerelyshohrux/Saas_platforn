@@ -73,6 +73,47 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/features/admin/pages/PricingPage')).default }),
           },
           {
+            path: 'payments',
+            lazy: async () => ({
+              Component: (await import('@/features/billing/pages/PaymentRequestsPage')).default,
+            }),
+          },
+          {
+            path: 'settings',
+            lazy: async () => ({
+              Component: (await import('@/features/settings/pages/SettingsPage')).default,
+            }),
+          },
+        ],
+      },
+      {
+        path: 'driver',
+        lazy: async () => {
+          const { default: DriverLayout } = await import('@/layouts/DriverLayout')
+          return {
+            element: (
+              <RequireAuth>
+                <RequireRole roles={['DRIVER']}>
+                  <DriverLayout />
+                </RequireRole>
+              </RequireAuth>
+            ),
+          }
+        },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('@/features/delivery/pages/DriverTripsPage')).default,
+            }),
+          },
+          {
+            path: 'trips/:tripId',
+            lazy: async () => ({
+              Component: (await import('@/features/delivery/pages/DriverTripPage')).default,
+            }),
+          },
+          {
             path: 'settings',
             lazy: async () => ({
               Component: (await import('@/features/settings/pages/SettingsPage')).default,
@@ -112,6 +153,19 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: 'delivery',
+            lazy: async () => {
+              const { default: DeliveryPage } = await import('@/features/delivery/pages/DeliveryPage')
+              return {
+                element: (
+                  <RequireRole roles={['SHOP_ADMIN']}>
+                    <DeliveryPage />
+                  </RequireRole>
+                ),
+              }
+            },
+          },
+          {
             path: 'agents',
             lazy: async () => {
               const { default: AgentsPage } = await import('@/features/agents/pages/AgentsPage')
@@ -119,6 +173,19 @@ export const router = createBrowserRouter([
                 element: (
                   <RequireRole roles={['SHOP_ADMIN']}>
                     <AgentsPage />
+                  </RequireRole>
+                ),
+              }
+            },
+          },
+          {
+            path: 'assistant',
+            lazy: async () => {
+              const { default: AssistantPage } = await import('@/features/assistant/pages/AssistantPage')
+              return {
+                element: (
+                  <RequireRole roles={['SHOP_ADMIN']}>
+                    <AssistantPage />
                   </RequireRole>
                 ),
               }

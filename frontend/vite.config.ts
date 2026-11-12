@@ -9,6 +9,15 @@ export default defineConfig(({ mode }) => {
   const backend = env.VITE_BACKEND_ORIGIN || 'http://localhost:8000'
 
   return {
+    build: {
+      rollupOptions: {
+        // Two apps: the dashboard (index.html) and the Telegram Mini App (tma.html).
+        input: {
+          main: fileURLToPath(new URL('./index.html', import.meta.url)),
+          tma: fileURLToPath(new URL('./tma.html', import.meta.url)),
+        },
+      },
+    },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -21,7 +30,11 @@ export default defineConfig(({ mode }) => {
         '/api': { target: backend, changeOrigin: false },
         // Uploaded product images (served by Django in dev; S3/MinIO in production).
         '/media': { target: backend, changeOrigin: false },
+        // Shop admin live feed (Django Channels; runserver serves ASGI through daphne in dev).
+        '/ws': { target: backend.replace(/^http/, 'ws'), ws: true, changeOrigin: false },
       },
+      // Telegram Mini App testing through an https tunnel (ngrok).
+      allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app'],
     },
   }
 })

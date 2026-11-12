@@ -5,7 +5,7 @@ import { applyFieldErrors, toApiError } from '@/shared/api/errors'
 import { errorMessage } from '@/shared/i18n'
 import { Alert } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
-import { Input } from '@/shared/ui/Input'
+import { PasswordInput } from '@/shared/ui/PasswordInput'
 
 import { changePassword, fetchMe } from '../api'
 import { checkPassword, isStrong } from '../passwordRules'
@@ -38,6 +38,18 @@ export function ChangePasswordForm({ onDone, submitLabel }: { onDone: () => void
   const strong = isStrong(results)
   const matches = values.confirm_password !== '' && values.confirm_password === values.new_password
   const canSubmit = values.old_password !== '' && strong && matches && !pending
+  // Why the button is disabled, in words — a greyed-out button alone is easy to misread.
+  const blockers = [
+    values.old_password === '' && t('auth.need_old_password'),
+    !strong &&
+      t('password.still_missing', {
+        rules: results
+          .filter((rule) => !rule.ok)
+          .map((rule) => t(`password.rule_${rule.key}`))
+          .join(', '),
+      }),
+    strong && !matches && t('auth.need_confirm'),
+  ].filter(Boolean) as string[]
 
   function update(field: Field, value: string) {
     setValues((previous) => ({ ...previous, [field]: value }))
@@ -93,26 +105,23 @@ export function ChangePasswordForm({ onDone, submitLabel }: { onDone: () => void
         readOnly
         hidden
       />
-      <Input
+      <PasswordInput
         label={t('auth.old_password')}
-        type="password"
         autoComplete="current-password"
         value={values.old_password}
         onChange={(event) => update('old_password', event.target.value)}
         error={errors.old_password}
       />
-      <Input
+      <PasswordInput
         label={t('auth.new_password')}
-        type="password"
         autoComplete="new-password"
         value={values.new_password}
         onChange={(event) => update('new_password', event.target.value)}
         error={errors.new_password}
       />
-      <PasswordChecklist results={results} />
-      <Input
+      <PasswordChecklist results={results} typed={values.new_password !== ''} />
+      <PasswordInput
         label={t('auth.confirm_password')}
-        type="password"
         autoComplete="new-password"
         value={values.confirm_password}
         onChange={(event) => update('confirm_password', event.target.value)}
@@ -126,6 +135,13 @@ export function ChangePasswordForm({ onDone, submitLabel }: { onDone: () => void
       >
         {submitLabel ?? t('auth.change_submit')}
       </Button>
+      {!pending && values.new_password !== '' && blockers.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-xs text-amber-600 dark:text-amber-400" aria-live="polite">
+          {blockers.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ul>
+      )}
     </form>
   )
 }

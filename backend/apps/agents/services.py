@@ -32,21 +32,22 @@ ZERO = Decimal("0.00")
 SUM_FIELD = DecimalField(max_digits=20, decimal_places=2)
 
 
-def agents_of(shop_id):
-    return User.objects.filter(shop_id=shop_id, role=Role.AGENT)
+def agents_of(shop_id, role: str = Role.AGENT):
+    return User.objects.filter(shop_id=shop_id, role=role)
 
 
 # ---------------------------------------------------------------------------------------------- accounts
 
 
 @transaction.atomic
-def create_agent(actor: User, data: dict, request=None) -> tuple[User, str]:
+def create_agent(actor: User, data: dict, request=None, role: str = Role.AGENT) -> tuple[User, str]:
+    """Agents and drivers: created by the shop admin with a one-time password."""
     temp_password = generate_temp_password()
     agent = User(
         username=data["username"],
         full_name=data.get("full_name", ""),
         phone=data.get("phone", ""),
-        role=Role.AGENT,
+        role=role,
         shop_id=actor.shop_id,
         must_change_password=True,
     )
@@ -56,7 +57,9 @@ def create_agent(actor: User, data: dict, request=None) -> tuple[User, str]:
             agent.save()
     except IntegrityError as exc:
         raise ValidationError({"username": ["Bu login band."]}) from exc
-    record("agent.created", user=actor, obj=agent, new={"username": agent.username}, request=request)
+    record(
+        f"{role.lower()}.created", user=actor, obj=agent, new={"username": agent.username}, request=request
+    )
     return agent, temp_password
 
 
@@ -70,7 +73,7 @@ def update_agent(agent: User, data: dict, actor: User, request=None) -> User:
     changed = {name: value for name, value in old.items() if getattr(agent, name) != value}
     if changed:
         record(
-            "agent.updated",
+            f"{agent.role.lower()}.updated",
             user=actor,
             obj=agent,
             old=changed,
@@ -90,7 +93,7 @@ def toggle_agent(agent: User, actor: User, request=None) -> User:
         agent.bump_token_version()
         blacklist_all_refresh_tokens(agent)
     record(
-        "agent.unblocked" if agent.is_active else "agent.blocked",
+        f"{agent.role.lower()}.{'unblocked' if agent.is_active else 'blocked'}",
         user=actor,
         obj=agent,
         new={"username": agent.username, "is_active": agent.is_active},
@@ -153,7 +156,9 @@ def record_location(user: User, latitude, longitude, accuracy: int, recorded_at=
 
 def live_locations(shop_id) -> list[dict]:
     now = timezone.now()
-    rows = AgentLastLocation.objects.filter(shop_id=shop_id, agent__is_active=True).select_related("agent")
+    rows = AgentLastLocation.objects.filter(
+        shop_id=shop_id, agent__is_active=True, agent__role=Role.AGENT
+    ).select_related("agent")
     return [
         {
             "agent_id": row.agent_id,

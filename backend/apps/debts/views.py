@@ -1,11 +1,12 @@
 from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import filters, generics, serializers, status
+from rest_framework import generics, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.idempotency import idempotent
 from apps.core.money import m2
 from apps.core.permissions import IsShopAdmin
+from apps.core.search import SearchFilter
 
 from . import services
 from .serializers import DebtorSerializer, DebtStatsSerializer, ManualEntrySerializer
@@ -25,7 +26,7 @@ class DebtorsView(generics.ListAPIView):
 
     permission_classes = [IsShopAdmin]
     serializer_class = DebtorSerializer
-    filter_backends = [filters.SearchFilter]
+    filter_backends = [SearchFilter]
     search_fields = ["name", "phone"]
 
     def get_queryset(self):

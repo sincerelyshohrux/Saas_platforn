@@ -8,6 +8,8 @@ export function homePathFor(role: Role): string {
     case 'SHOP_ADMIN':
     case 'AGENT':
       return '/shop'
+    case 'DRIVER':
+      return '/driver'
     case 'CUSTOMER':
       return '/403'
   }
