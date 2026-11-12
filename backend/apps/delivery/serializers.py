@@ -17,10 +17,11 @@ def _kg():
 class PersonSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
+    role = serializers.CharField()
 
 
 def person(user) -> dict | None:
-    return {"id": user.id, "name": user.full_name or user.username} if user else None
+    return {"id": user.id, "name": user.full_name or user.username, "role": user.role} if user else None
 
 
 class VehicleSerializer(serializers.ModelSerializer):
@@ -129,7 +130,7 @@ class StopSerializer(serializers.ModelSerializer):
 
 
 class TripSerializer(serializers.ModelSerializer):
-    vehicle = VehicleSerializer(read_only=True)
+    vehicle = VehicleSerializer(read_only=True, allow_null=True)
     driver = serializers.SerializerMethodField()
     stops_total = serializers.IntegerField(read_only=True, default=0)
     stops_delivered = serializers.IntegerField(read_only=True, default=0)
@@ -190,15 +191,15 @@ class TripDetailSerializer(TripSerializer):
 
 class TripWriteSerializer(serializers.Serializer):
     date = serializers.DateField()
-    vehicle_id = serializers.UUIDField()
-    driver_id = serializers.UUIDField()
+    vehicle_id = serializers.UUIDField(required=False, allow_null=True, help_text="Empty = own transport")
+    driver_id = serializers.UUIDField(help_text="Courier: a driver, an agent or the shop admin")
     order_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=150)
     note = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
 
 class TripUpdateSerializer(serializers.Serializer):
     date = serializers.DateField(required=False)
-    vehicle_id = serializers.UUIDField(required=False)
+    vehicle_id = serializers.UUIDField(required=False, allow_null=True)
     driver_id = serializers.UUIDField(required=False)
     order_ids = serializers.ListField(
         child=serializers.UUIDField(), min_length=1, max_length=150, required=False
@@ -326,7 +327,7 @@ class DriverStopSerializer(serializers.ModelSerializer):
 
 
 class DriverTripSerializer(serializers.ModelSerializer):
-    vehicle_name = serializers.CharField(source="vehicle.name", read_only=True)
+    vehicle_name = serializers.SerializerMethodField()
     plate_number = serializers.SerializerMethodField()
     stops_total = serializers.IntegerField(read_only=True, default=0)
     stops_delivered = serializers.IntegerField(read_only=True, default=0)
@@ -348,8 +349,11 @@ class DriverTripSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def get_vehicle_name(self, trip: DeliveryTrip) -> str:
+        return trip.vehicle.name if trip.vehicle else ""
+
     def get_plate_number(self, trip: DeliveryTrip) -> str:
-        return format_plate(trip.vehicle.plate_number)
+        return format_plate(trip.vehicle.plate_number) if trip.vehicle else ""
 
 
 class DriverTripDetailSerializer(DriverTripSerializer):
@@ -397,3 +401,56 @@ class SetLocationSerializer(serializers.Serializer):
 
     def validate_accuracy(self, value: float) -> int:
         return min(100_000, round(value))
+
+
+class ReportCourierSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    role = serializers.CharField()
+    trips = serializers.IntegerField()
+    stops_delivered = serializers.IntegerField()
+    stops_failed = serializers.IntegerField()
+    delivered_total = serializers.DecimalField(max_digits=16, decimal_places=2)
+    collected = serializers.DecimalField(max_digits=16, decimal_places=2)
+    delivered_kg = serializers.DecimalField(max_digits=14, decimal_places=3)
+
+
+class ReportProductSerializer(serializers.Serializer):
+    courier_id = serializers.UUIDField()
+    product_id = serializers.UUIDField()
+    product_code = serializers.CharField()
+    product_name = serializers.CharField()
+    unit = serializers.CharField()
+    quantity = serializers.DecimalField(max_digits=14, decimal_places=3)
+    amount = serializers.DecimalField(max_digits=16, decimal_places=2)
+    orders = serializers.IntegerField()
+
+
+class ReportDeliverySerializer(serializers.ModelSerializer):
+    trip_number = serializers.IntegerField(source="trip.number")
+    order_id = serializers.UUIDField(source="order.id")
+    order_number = serializers.IntegerField(source="order.number")
+    order_total = serializers.DecimalField(source="order.total", max_digits=14, decimal_places=2)
+    customer_name = serializers.CharField(source="customer.name")
+
+    class Meta:
+        model = DeliveryStop
+        fields = [
+            "id",
+            "trip_number",
+            "order_id",
+            "order_number",
+            "order_total",
+            "customer_name",
+            "completed_at",
+            "collected_amount",
+        ]
+        read_only_fields = fields
+
+
+class DeliveryReportSerializer(serializers.Serializer):
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    couriers = ReportCourierSerializer(many=True)
+    products = ReportProductSerializer(many=True)
+    deliveries = ReportDeliverySerializer(many=True, help_text="Only with `courier`: up to 300, newest first")

@@ -3,6 +3,9 @@ import re
 from rest_framework import serializers
 
 from apps.audit.models import AuditLog
+from apps.catalog.serializers import CatalogStatsSerializer
+from apps.orders.serializers import OrderListSerializer
+from apps.shops.serializers import ShopSerializer
 
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -171,3 +174,38 @@ class AuditLogSerializer(serializers.ModelSerializer):
 
     def get_shop(self, log: AuditLog) -> dict | None:
         return {"id": log.shop.id, "name": log.shop.name} if log.shop else None
+
+
+class ReceivablesSerializer(serializers.Serializer):
+    customers = serializers.IntegerField()
+    active_customers = serializers.IntegerField()
+    debtors = serializers.IntegerField()
+    debt_total = _money()
+    advance_total = _money()
+
+
+class StaffMemberSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    username = serializers.CharField()
+    name = serializers.CharField()
+    role = serializers.CharField()
+    is_active = serializers.BooleanField()
+    last_login = serializers.DateTimeField(allow_null=True)
+    telegram_linked = serializers.BooleanField()
+
+
+class ShopOverviewSerializer(serializers.Serializer):
+    shop = ShopSerializer()
+    summary = SummarySerializer()
+    monthly = MonthlySerializer(many=True)
+    top_products = TopProductSerializer(many=True)
+    top_customers = TopCustomerSerializer(many=True)
+    sources = SourceSerializer(many=True)
+    receivables = ReceivablesSerializer()
+    catalog = CatalogStatsSerializer()
+    orders_total = serializers.IntegerField()
+    last_order_at = serializers.DateTimeField(allow_null=True)
+    last_activity_at = serializers.DateTimeField(allow_null=True)
+    recent_orders = OrderListSerializer(many=True)
+    staff = StaffMemberSerializer(many=True)
+    telegram_enabled = serializers.BooleanField()

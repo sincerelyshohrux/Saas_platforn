@@ -10,7 +10,7 @@ from apps.agents.serializers import LocationInputSerializer
 from apps.agents.services import record_location
 from apps.core.dates import TASHKENT
 from apps.core.idempotency import idempotent
-from apps.core.permissions import IsDriver, IsShopAdmin
+from apps.core.permissions import IsCourier, IsFieldUser, IsShopAdmin
 
 from . import services
 from .models import DeliveryStop, DeliveryTrip, TripStatus, Vehicle
@@ -18,6 +18,7 @@ from .serializers import (
     CashHandoverInputSerializer,
     CashHandoverSerializer,
     DeliverSerializer,
+    DeliveryReportSerializer,
     DriverStopSerializer,
     DriverTripDetailSerializer,
     DriverTripSerializer,
@@ -225,13 +226,48 @@ class LiveView(APIView):
         return Response(LiveSerializer(services.live(request.user.shop_id, _date(request))).data)
 
 
+class ReportView(APIView):
+    """Who delivered what in a date range (trip dates, Tashkent). Default: this month."""
+
+    permission_classes = [IsShopAdmin]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("date_from", str, description="YYYY-MM-DD. Default: first day of this month."),
+            OpenApiParameter("date_to", str, description="YYYY-MM-DD. Default: today."),
+            OpenApiParameter("courier", str, description="Courier user id: adds their delivered orders."),
+        ],
+        responses=DeliveryReportSerializer,
+    )
+    def get(self, request):
+        params = ReportQuerySerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        today = timezone.localdate(timezone=TASHKENT)
+        date_from = params.validated_data.get("date_from") or today.replace(day=1)
+        date_to = params.validated_data.get("date_to") or today
+        if date_from > date_to:
+            raise serializers.ValidationError({"date_to": ["Tugash sanasi boshlanishdan oldin."]})
+        if (date_to - date_from).days > 366:
+            raise serializers.ValidationError({"date_from": ["Ko'pi bilan 1 yillik oraliq."]})
+        report = services.delivery_report(
+            request.user.shop_id, date_from, date_to, params.validated_data.get("courier")
+        )
+        return Response(DeliveryReportSerializer(report).data)
+
+
+class ReportQuerySerializer(serializers.Serializer):
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+    courier = serializers.UUIDField(required=False)
+
+
 # ---------------------------------------------------------------------------------------------- driver
 
 
 class DriverTripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """The driver's own trips only (others → 404)."""
+    """The courier's own trips only (others → 404): drivers, agents and the shop admin."""
 
-    permission_classes = [IsDriver]
+    permission_classes = [IsCourier]
     pagination_class = None
     filter_backends = []
 
@@ -259,7 +295,7 @@ class DriverTripViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
 
 
 class _DriverStopView(APIView):
-    permission_classes = [IsDriver]
+    permission_classes = [IsCourier]
 
     def stop_data(self, stop):
         stop = DeliveryStop.objects.select_related("trip", "customer", "order").get(pk=stop.pk)
@@ -312,7 +348,7 @@ class SetLocationView(_DriverStopView):
 class DriverLocationView(APIView):
     """Same GPS store as agents (partitioned table)."""
 
-    permission_classes = [IsDriver]
+    permission_classes = [IsFieldUser]
 
     @extend_schema(request=LocationInputSerializer, responses={204: None})
     def post(self, request):

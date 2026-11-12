@@ -83,6 +83,12 @@ class IsFieldUser(_RolePermission):
     roles = (Role.AGENT, Role.DRIVER)
 
 
+class IsCourier(_RolePermission):
+    """Whoever can be given a delivery trip: drivers, agents and the shop admin."""
+
+    roles = (Role.DRIVER, Role.AGENT, Role.SHOP_ADMIN)
+
+
 class IsCustomer(_RolePermission):
     roles = (Role.CUSTOMER,)
 

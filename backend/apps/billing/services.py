@@ -136,10 +136,12 @@ def _notify(item: PaymentRequest, key: str, **values) -> None:
     admin = shop_admin_of(item.shop)
     if not admin.telegram_chat_id:
         return
+    from apps.telegram_bot.language import chat_language
     from apps.telegram_bot.tasks import send_message
     from apps.telegram_bot.texts import text
 
-    body = text(admin.language, key, ref=item.reference, shop=item.shop.name, **values)
+    lang = chat_language(admin.telegram_chat_id) or admin.language
+    body = text(lang, key, ref=item.reference, shop=item.shop.name, **values)
     transaction.on_commit(lambda: send_message.delay(admin.telegram_chat_id, body))
 
 

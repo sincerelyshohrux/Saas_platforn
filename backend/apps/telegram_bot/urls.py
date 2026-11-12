@@ -9,6 +9,8 @@ router.register("tma/orders", views.TmaOrderViewSet, basename="tma-orders")
 urlpatterns = [
     path("telegram/webhook/<str:secret>/", views.WebhookView.as_view(), name="telegram-webhook"),
     path("telegram/link/", views.TelegramLinkView.as_view(), name="telegram-link"),
+    path("telegram/shop-switch/", views.ShopTelegramSwitchView.as_view(), name="telegram-shop-switch"),
+    path("admin/telegram/", views.AdminTelegramView.as_view(), name="admin-telegram"),
     path(
         "customers/<uuid:pk>/telegram-invite/",
         views.CustomerInviteView.as_view(),

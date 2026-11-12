@@ -2,6 +2,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import exceptions, status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
@@ -37,8 +38,16 @@ def login(request, username: str, password: str) -> tuple[User, str, str]:
 
     lockout.register_success(username, ip)
     user = User.objects.select_related("shop").get(pk=user.pk)
+    mark_seen(user)
     access, refresh = issue_tokens(user)
     return user, access, refresh
+
+
+def mark_seen(user: User) -> None:
+    """`last_login` doubles as "last seen": set on sign-in and on each session refresh (~every 15 min)."""
+    now = timezone.now()
+    User.objects.filter(pk=user.pk).update(last_login=now)
+    user.last_login = now
 
 
 def blacklist_all_refresh_tokens(user: User) -> None:

@@ -14,11 +14,20 @@ from django.core.management.base import BaseCommand, CommandError
 from apps.telegram_bot.bot_api import TelegramError, call, is_configured
 from apps.telegram_bot.handlers import handle_update
 
-ALLOWED_UPDATES = ["message", "edited_message"]
+ALLOWED_UPDATES = ["message", "edited_message", "callback_query"]
 COMMANDS = {
-    "uz": [{"command": "start", "description": "Boshlash / do'konlarim"}],
-    "ru": [{"command": "start", "description": "Начать / мои магазины"}],
-    "en": [{"command": "start", "description": "Start / my shops"}],
+    "uz": [
+        {"command": "start", "description": "Boshlash / do'konlarim"},
+        {"command": "lang", "description": "Tilni o'zgartirish"},
+    ],
+    "ru": [
+        {"command": "start", "description": "Начать / мои магазины"},
+        {"command": "lang", "description": "Сменить язык"},
+    ],
+    "en": [
+        {"command": "start", "description": "Start / my shops"},
+        {"command": "lang", "description": "Change language"},
+    ],
 }
 
 

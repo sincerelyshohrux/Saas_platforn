@@ -15,6 +15,7 @@ from apps.debts.services import lock_customer
 from apps.shops.models import Shop
 
 from . import initdata
+from .switch import require_enabled
 
 NOT_INVITED = ("not_invited", "Siz bu do'konga ulanmagansiz. Do'kondan taklif havolasini so'rang.")
 
@@ -31,6 +32,7 @@ def tma_tokens(user: User) -> tuple[str, str]:
 
 
 def _check_shop(shop: Shop) -> None:
+    require_enabled(shop)
     if not shop.is_active:
         raise AccessDenied("shop_blocked", "Do'kon vaqtincha ishlamayapti.")
     if not shop.is_subscription_active:
@@ -86,6 +88,7 @@ def customer_of(user: User) -> Customer:
     )
     if customer is None:
         raise AccessDenied(*NOT_INVITED)
+    require_enabled(customer.shop)  # a running Mini App closes as soon as either switch goes off
     return customer
 
 

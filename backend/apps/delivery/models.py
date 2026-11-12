@@ -62,7 +62,11 @@ class TripCounter(models.Model):
 class DeliveryTrip(TenantModel):
     number = models.PositiveIntegerField()
     date = models.DateField()  # Tashkent day
-    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="trips")
+    # No vehicle = an agent or the shop admin delivers with their own transport.
+    vehicle = models.ForeignKey(
+        Vehicle, on_delete=models.PROTECT, related_name="trips", null=True, blank=True
+    )
+    # The courier: a driver, an agent or the shop admin themself.
     driver = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="delivery_trips"
     )

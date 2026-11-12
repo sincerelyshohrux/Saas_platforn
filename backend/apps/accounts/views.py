@@ -72,6 +72,7 @@ class RefreshView(APIView):
                 token.blacklist()
             except TokenError:
                 return _invalid_session()
+            services.mark_seen(user)
             access, refresh = issue_tokens(user)
 
         response = Response({"access": access})

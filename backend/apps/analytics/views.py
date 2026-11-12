@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import django_filters
 from django.core.cache import cache
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics
 from rest_framework.response import Response
@@ -11,8 +12,9 @@ from apps.audit.models import AuditLog
 from apps.core.dates import day_end_exclusive, day_start
 from apps.core.pagination import LedgerCursorPagination
 from apps.core.permissions import IsShopAdmin, IsSuperAdmin
+from apps.shops.views import _shop_queryset
 
-from . import services
+from . import services, shop_overview
 from .serializers import (
     AuditLogSerializer,
     DailySerializer,
@@ -21,6 +23,7 @@ from .serializers import (
     MonthQuerySerializer,
     OverviewSerializer,
     RangeQuerySerializer,
+    ShopOverviewSerializer,
     SourceSerializer,
     SummarySerializer,
     TopCustomerSerializer,
@@ -171,3 +174,19 @@ class AuditLogView(generics.ListAPIView):
     filterset_class = AuditLogFilter
     filter_backends = [django_filters.rest_framework.DjangoFilterBackend]
     queryset = AuditLog.objects.select_related("user", "shop")
+
+
+class AdminShopOverviewView(APIView):
+    """Super admin: one shop's profile — turnover, profit, customers, debts, stock, staff, latest orders.
+
+    Read-only; the activity feed is `/admin/audit-logs/?shop=<id>`.
+    """
+
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(parameters=[MONTH_PARAM], responses={200: ShopOverviewSerializer})
+    def get(self, request, pk):
+        shop = get_object_or_404(_shop_queryset(), pk=pk)
+        data = shop_overview.overview(shop, _month_query(request).get("month"))
+        data["shop"] = shop
+        return Response(ShopOverviewSerializer(data).data)

@@ -31,3 +31,15 @@ class CustomerInvite(TenantModel):
 
     class Meta:
         indexes = [models.Index(fields=["customer", "used_at"], name="tg_invite_customer_used_idx")]
+
+
+class TelegramChat(TimeStampedModel):
+    """Bot language picked in a private chat (the chat id is the Telegram user's id)."""
+
+    class Language(models.TextChoices):
+        UZ = "uz", "O'zbekcha"
+        RU = "ru", "Русский"
+        EN = "en", "English"
+
+    chat_id = models.BigIntegerField(unique=True)
+    language = models.CharField(max_length=2, choices=Language.choices)

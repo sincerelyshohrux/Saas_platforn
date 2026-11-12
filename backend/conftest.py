@@ -19,8 +19,8 @@ def tg_outbox(monkeypatch):
     """Never call the real Telegram API in tests: every Bot API call is recorded here as (method, payload)."""
     calls: list[tuple[str, dict]] = []
 
-    def fake_post(method, payload, timeout):
-        calls.append((method, payload))
+    def fake_post(method, payload, timeout, files=None):
+        calls.append((method, {**payload, "files": files} if files else payload))
         return {"message_id": len(calls)} if method == "sendMessage" else True
 
     monkeypatch.setattr("apps.telegram_bot.bot_api._post", fake_post)

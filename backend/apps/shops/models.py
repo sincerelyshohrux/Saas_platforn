@@ -56,6 +56,8 @@ class Shop(TimeStampedModel):
         validators=[MinValueValidator(-180), MaxValueValidator(180)],
     )
     is_active = models.BooleanField(default=True)
+    # Shop admin's own Telegram switch: off = no order alerts, no Mini App, no staff linking for this shop.
+    telegram_enabled = models.BooleanField(default=True)
     plan_expires_at = models.DateTimeField(null=True, blank=True, default=trial_expiry)
 
     class Meta:
@@ -141,6 +143,8 @@ class PlatformPricing(models.Model):
     pay_card_number = models.CharField(max_length=19, blank=True)
     pay_card_holder = models.CharField(max_length=100, blank=True)
     pay_details = models.TextField(max_length=1000, blank=True)  # bank account, INN, MFO, notes
+    # Platform-wide Telegram bot switch (maintenance): off = the bot answers nobody, the Mini App closes.
+    telegram_bot_enabled = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"

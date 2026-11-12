@@ -21,10 +21,13 @@ from apps.debts.services import lock_customer
 from apps.shops.models import Shop
 
 from . import links
-from .texts import lang_of, text
+from .language import CALLBACK_PREFIX, chat_language, picker_markup, set_chat_language
+from .switch import bot_enabled
+from .texts import TEXTS, lang_of, text
 
 logger = logging.getLogger(__name__)
 
+START_PAYLOAD_TTL = 3600  # an invite/link opened before choosing a language waits this long
 FIELD_ROLES = (Role.DRIVER, Role.AGENT)
 STAFF_ROLES = (Role.SHOP_ADMIN, Role.AGENT, Role.DRIVER)
 
@@ -55,6 +58,12 @@ def handle_update(update: dict) -> None:
     update_id = update.get("update_id")
     if isinstance(update_id, int) and not cache.add(f"tg:update:{update_id}", 1, 24 * 3600):
         return  # Telegram re-delivered an update we already processed
+    if not bot_enabled():
+        _paused_notice(update)
+        return
+    if isinstance(update.get("callback_query"), dict):
+        _callback(update["callback_query"])
+        return
     edited = "edited_message" in update
     message = update.get("edited_message") if edited else update.get("message")
     if not isinstance(message, dict):
@@ -64,40 +73,105 @@ def handle_update(update: dict) -> None:
     if chat.get("type") != "private" or sender.get("is_bot") or sender.get("id") != chat.get("id"):
         return
     chat_id = chat["id"]
-    lang = lang_of(sender.get("language_code"))
+    chosen = chat_language(chat_id)
+    lang = chosen or lang_of(sender.get("language_code"))
     if isinstance(message.get("location"), dict):
-        _location(chat_id, lang, message, edited=edited)
+        _location(chat_id, lang, message, edited=edited, chosen=bool(chosen))
         return
     if edited:
         return
     body = (message.get("text") or "").strip()
+    if body.startswith("/lang"):
+        _ask_language(chat_id)
+        return
     if body.startswith("/start"):
         payload = body[len("/start") :].strip()
-        if payload.startswith(links.STAFF_PREFIX):
-            _link_staff(chat_id, lang, payload[len(links.STAFF_PREFIX) :])
+        if needs_language(chosen):
+            # First visit: pick the language first; an invite/link in the /start waits for the choice.
+            _ask_language(chat_id, payload)
             return
-        if payload.startswith(links.INVITE_PREFIX):
-            _accept_invite(chat_id, lang, sender, payload[len(links.INVITE_PREFIX) :])
-            return
+        _start(chat_id, lang, sender, payload, chosen=bool(chosen))
+        return
     _welcome(chat_id, lang)
+
+
+def needs_language(chosen: str | None) -> bool:
+    return chosen is None
+
+
+def _start(chat_id: int, lang: str, sender: dict, payload: str, *, chosen: bool) -> None:
+    if payload.startswith(links.STAFF_PREFIX):
+        _link_staff(chat_id, lang, payload[len(links.STAFF_PREFIX) :], chosen=chosen)
+    elif payload.startswith(links.INVITE_PREFIX):
+        _accept_invite(chat_id, lang, sender, payload[len(links.INVITE_PREFIX) :])
+    else:
+        _welcome(chat_id, lang)
+
+
+# ---------------------------------------------------------------------------------------------- language
+
+
+def _ask_language(chat_id: int, payload: str = "") -> None:
+    if payload:
+        cache.set(f"tg:start:{chat_id}", payload[:128], START_PAYLOAD_TTL)
+    reply(chat_id, text("uz", "choose_language"), picker_markup())
+
+
+def _callback(query: dict) -> None:
+    sender = query.get("from") or {}
+    message = query.get("message") or {}
+    chat = message.get("chat") or {}
+    if chat.get("type") != "private" or sender.get("is_bot") or sender.get("id") != chat.get("id"):
+        return
+    chat_id = chat["id"]
+    data = str(query.get("data") or "")
+    _bot_call_later("answerCallbackQuery", {"callback_query_id": query.get("id")})
+    language = data[len(CALLBACK_PREFIX) :] if data.startswith(CALLBACK_PREFIX) else None
+    if language not in TEXTS:
+        return
+    set_chat_language(chat_id, language)
+    if isinstance(message.get("message_id"), int):
+        _bot_call_later(
+            "editMessageText",
+            {"chat_id": chat_id, "message_id": message["message_id"], "text": text(language, "language_set")},
+        )
+    payload = cache.get(f"tg:start:{chat_id}") or ""
+    cache.delete(f"tg:start:{chat_id}")
+    _start(chat_id, language, sender, payload, chosen=True)
+
+
+def _bot_call_later(method: str, payload: dict) -> None:
+    """Small UI calls (button spinner, edit the picker): best effort after commit, never fail the update."""
+    from .bot_api import TelegramError, call
+
+    def run():
+        try:
+            call(method, payload)
+        except TelegramError as exc:
+            logger.warning("%s failed: %s", method, exc.code)
+
+    transaction.on_commit(run)
 
 
 # ---------------------------------------------------------------------------------------------- staff
 
 
 @transaction.atomic
-def _link_staff(chat_id: int, lang: str, token: str) -> None:
+def _link_staff(chat_id: int, lang: str, token: str, *, chosen: bool = False) -> None:
     row = links.consume_staff_token(token)
     user = row.user if row else None
     if user is None or not user.is_active or user.role not in STAFF_ROLES or not user.shop.is_active:
         reply(chat_id, text(lang, "link_invalid"))
+        return
+    lang = lang if chosen else (user.language or lang)  # a language picked in the bot wins
+    if not user.shop.telegram_enabled:
+        reply(chat_id, text(lang, "shop_paused"))
         return
     # One chat = one staff account: a chat re-linked to another account stops receiving the old one's alerts.
     User.objects.filter(telegram_chat_id=chat_id).exclude(pk=user.pk).update(telegram_chat_id=None)
     user.telegram_chat_id = chat_id
     user.save(update_fields=["telegram_chat_id", "updated_at"])
     record("telegram.linked", user=user, obj=user)
-    lang = user.language or lang
     hint = "staff_admin_hint" if user.role == Role.SHOP_ADMIN else "staff_field_hint"
     reply(
         chat_id,
@@ -107,7 +181,7 @@ def _link_staff(chat_id: int, lang: str, token: str) -> None:
     )
 
 
-def _location(chat_id: int, lang: str, message: dict, *, edited: bool) -> None:
+def _location(chat_id: int, lang: str, message: dict, *, edited: bool, chosen: bool = False) -> None:
     from apps.agents.services import record_location
 
     user = (
@@ -118,6 +192,11 @@ def _location(chat_id: int, lang: str, message: dict, *, edited: bool) -> None:
     if user is None:
         if not edited:
             reply(chat_id, text(lang, "location_denied"))
+        return
+    lang = lang if chosen else (user.language or lang)
+    if not user.shop.telegram_enabled:
+        if not edited:
+            reply(chat_id, text(lang, "shop_paused"))
         return
     location = message["location"]
     try:
@@ -133,7 +212,7 @@ def _location(chat_id: int, lang: str, message: dict, *, edited: bool) -> None:
     record_location(user, latitude, longitude, accuracy, recorded_at)
     if not edited:
         key = "location_ok" if location.get("live_period") else "location_saved"
-        reply(chat_id, text(user.language or lang, key))
+        reply(chat_id, text(lang, key))
 
 
 # ---------------------------------------------------------------------------------------------- customers
@@ -149,6 +228,11 @@ def _accept_invite(chat_id: int, lang: str, sender: dict, token: str) -> None:
     shop = Shop.objects.get(pk=customer.shop_id)
     if not customer.is_active or not shop.is_active:
         reply(chat_id, text(lang, "link_invalid"))
+        return
+    if not shop.telegram_enabled:
+        reply(
+            chat_id, text(lang, "shop_paused")
+        )  # invite stays unused: it works once the shop turns the bot on
         return
     telegram_id = sender["id"]
     taken = (
@@ -184,6 +268,22 @@ def _accept_invite(chat_id: int, lang: str, sender: dict, token: str) -> None:
         transaction.on_commit(lambda: _set_menu_button(chat_id, url, lang))
 
 
+def _paused_notice(update: dict) -> None:
+    """Platform switch is off: one short note per chat every 10 minutes, nothing else is processed."""
+    from .tasks import send_message
+
+    message = update.get("message")
+    if not isinstance(message, dict):
+        return
+    chat = message.get("chat") or {}
+    sender = message.get("from") or {}
+    if chat.get("type") != "private" or sender.get("is_bot") or not isinstance(chat.get("id"), int):
+        return
+    if cache.add(f"tg:paused:{chat['id']}", 1, 600):
+        body = text(chat_language(chat["id"]) or lang_of(sender.get("language_code")), "bot_paused")
+        transaction.on_commit(lambda: send_message.delay(chat["id"], body, None, system=True))
+
+
 def _set_menu_button(chat_id: int, url: str, lang: str) -> None:
     from .bot_api import TelegramError, call
 
@@ -199,7 +299,7 @@ def _set_menu_button(chat_id: int, url: str, lang: str) -> None:
 def _welcome(chat_id: int, lang: str) -> None:
     customers = (
         Customer.objects.select_related("shop")
-        .filter(telegram_id=chat_id, is_active=True, shop__is_active=True)
+        .filter(telegram_id=chat_id, is_active=True, shop__is_active=True, shop__telegram_enabled=True)
         .order_by("shop__name")[:10]
     )
     buttons = [button for customer in customers if (button := shop_button(customer.shop, lang))]

@@ -16,22 +16,27 @@ from rest_framework.views import APIView
 
 from apps.audit.services import record
 from apps.catalog.models import Category, Product
+from apps.core.errors import BusinessError
 from apps.core.idempotency import idempotent
 from apps.core.pagination import StandardPagination
-from apps.core.permissions import IsActiveAccount, IsCustomer, IsShopAdmin
+from apps.core.permissions import IsActiveAccount, IsCustomer, IsShopAdmin, IsSuperAdmin
 from apps.core.roles import Role
 from apps.core.search import text_contains
 from apps.customers.models import Customer
 from apps.orders import services as order_services
 from apps.orders.models import Order
+from apps.shops.models import Shop
 
-from . import links, tma
+from . import links, switch, tma
 from .bot_api import is_configured
 from .handlers import handle_update
 from .initdata import InvalidInitData
+from .language import chat_language
 from .serializers import (
+    AdminBotSerializer,
     InviteSerializer,
     LinkSerializer,
+    SwitchSerializer,
     TelegramStatusSerializer,
     TmaAuthSerializer,
     TmaCategorySerializer,
@@ -102,11 +107,14 @@ class TelegramLinkView(APIView):
                 "linked": request.user.telegram_chat_id is not None,
                 "configured": is_configured() and bool(settings.TELEGRAM_BOT_USERNAME),
                 "bot_username": settings.TELEGRAM_BOT_USERNAME,
+                "bot_enabled": switch.bot_enabled(),
+                "shop_enabled": request.user.shop.telegram_enabled,
             }
         )
 
     @extend_schema(request=None, responses={201: LinkSerializer})
     def post(self, request):
+        switch.require_enabled(request.user.shop, BusinessError)
         url, expires_at = links.create_staff_link(request.user, request)
         return Response({"url": url, "expires_at": expires_at}, status=status.HTTP_201_CREATED)
 
@@ -136,9 +144,8 @@ class CustomerInviteView(APIView):
     def post(self, request, pk):
         customer = _shop_customer(request, pk)
         if not customer.is_active:
-            from apps.core.errors import BusinessError
-
             raise BusinessError("customer_inactive", "Mijoz faol emas.")
+        switch.require_enabled(request.user.shop, BusinessError)
         url, expires_at = links.create_invite(customer, request.user, request)
         buffer = io.BytesIO()
         # A standalone SVG document (with xmlns), so it also works as an <img> data URI or a download.
@@ -158,6 +165,49 @@ class CustomerTelegramView(APIView):
         if customer.telegram_id is not None:
             tma.unlink_customer(customer, request.user, request)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# -------------------------------------------------------------------------------------------- switches
+
+
+class ShopTelegramSwitchView(APIView):
+    """Shop admin turns the bot off/on for their own shop only."""
+
+    permission_classes = [IsShopAdmin]
+
+    @extend_schema(request=SwitchSerializer, responses={200: SwitchSerializer})
+    def post(self, request):
+        serializer = SwitchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        enabled = switch.set_shop_enabled(
+            request.user.shop, serializer.validated_data["enabled"], request.user, request
+        )
+        return Response({"enabled": enabled})
+
+
+class AdminTelegramView(APIView):
+    """Super admin: the platform-wide bot switch (e.g. during updates)."""
+
+    permission_classes = [IsSuperAdmin]
+
+    def _state(self, enabled: bool) -> dict:
+        return {
+            "enabled": enabled,
+            "configured": is_configured() and bool(settings.TELEGRAM_BOT_USERNAME),
+            "bot_username": settings.TELEGRAM_BOT_USERNAME,
+            "paused_shops": Shop.objects.filter(telegram_enabled=False, is_active=True).count(),
+        }
+
+    @extend_schema(responses={200: AdminBotSerializer})
+    def get(self, request):
+        return Response(self._state(switch.bot_enabled()))
+
+    @extend_schema(request=SwitchSerializer, responses={200: AdminBotSerializer})
+    def post(self, request):
+        serializer = SwitchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        enabled = switch.set_bot_enabled(serializer.validated_data["enabled"], request.user, request)
+        return Response(self._state(enabled))
 
 
 # ---------------------------------------------------------------------------------------------- Mini App
@@ -205,6 +255,7 @@ class TmaAuthView(APIView):
             "refresh": refresh,
             "shop": _shop_data(customer.shop),
             "customer": _customer_data(customer),
+            "language": chat_language(customer.telegram_id),
         }
         return Response(TmaSessionSerializer(session).data)
 

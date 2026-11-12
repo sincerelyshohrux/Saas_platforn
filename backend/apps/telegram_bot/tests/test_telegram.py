@@ -29,6 +29,12 @@ WEBHOOK = f"/api/v1/telegram/webhook/{settings.TELEGRAM_WEBHOOK_SECRET}/"
 TG_ID = 777000111
 
 
+@pytest.fixture(autouse=True)
+def language_already_chosen(monkeypatch):
+    """These tests are about linking and ordering; the first-visit language picker has its own tests."""
+    monkeypatch.setattr("apps.telegram_bot.handlers.needs_language", lambda chosen: False)
+
+
 def stocked(shop, qty="100", **kwargs):
     product = ProductFactory(shop=shop, **kwargs)
     apply_stock_changes(shop.id, [StockChange(product.id, D(qty), MovementKind.IN)])
@@ -68,17 +74,6 @@ def sent(outbox, method="sendMessage"):
 
 def token_from(url: str, prefix: str) -> str:
     return url.split(f"?start={prefix}", 1)[1]
-
-
-@pytest.fixture
-def run_commit(django_capture_on_commit_callbacks):
-    """Run a callable and then its on_commit callbacks (messages are queued only after commit)."""
-
-    def run(fn, *args, **kwargs):
-        with django_capture_on_commit_callbacks(execute=True):
-            return fn(*args, **kwargs)
-
-    return run
 
 
 # ---------------------------------------------------------------------------------------------- initData
@@ -184,7 +179,13 @@ class TestStaffLink:
     def test_status_create_and_link(self, auth_client, shop_admin, tg_outbox, run_commit):
         client = auth_client(shop_admin)
         status = client.get("/api/v1/telegram/link/").json()
-        assert status == {"linked": False, "configured": True, "bot_username": "KarvonTestBot"}
+        assert status == {
+            "linked": False,
+            "configured": True,
+            "bot_username": "KarvonTestBot",
+            "bot_enabled": True,
+            "shop_enabled": True,
+        }
         created = client.post("/api/v1/telegram/link/")
         assert created.status_code == 201
         url = created.json()["url"]
@@ -503,14 +504,20 @@ class TestTmaShopping:
         assert order.latitude == D("41.311081") and order.address == "Chilonzor 5"
         linked.refresh_from_db()
         assert linked.latitude == D("41.311081") and linked.balance == D("52000.40")
-        (note,) = sent(tg_outbox)
+        note, receipt = sent(tg_outbox)
         assert note["chat_id"] == 9001 and "#1" in note["text"] and "52 000,40" in note["text"]
         assert "Telegram" in note["text"] and "lokatsiya" in note["text"]
-        # Replay with the same key: same order, no second notification.
+        # The customer gets a receipt: text, then the PDF.
+        assert receipt["chat_id"] == TG_ID and "#1" in receipt["text"] and "52 000,40" in receipt["text"]
+        assert "📞" in note["text"] and "maps.google.com/?q=41.311081,69.240562" in note["text"]
+        assert "Chilonzor 5" in note["text"]
+        (document,) = [item for item in sent(tg_outbox, "sendDocument") if item["chat_id"] == TG_ID]
+        assert document["files"]["document"][1].startswith(b"%PDF")
+        # Replay with the same key: same order, no second notification or receipt.
         with django_capture_on_commit_callbacks(execute=True):
             replay = client.post("/api/v1/tma/orders/", body, format="json", HTTP_IDEMPOTENCY_KEY=key)
         assert replay.json()["id"] == response.json()["id"] and Order.objects.count() == 1
-        assert len(sent(tg_outbox)) == 1
+        assert len(sent(tg_outbox)) == 2 and len(sent(tg_outbox, "sendDocument")) == 2
 
     def test_existing_pin_is_kept(self, api_client, shop, linked):
         linked.latitude, linked.longitude = D("41.1"), D("69.1")
@@ -584,7 +591,7 @@ class TestTmaShopping:
 
 
 class TestNotifications:
-    def test_new_order_goes_to_linked_admins_except_the_author(
+    def test_every_new_order_goes_to_every_linked_admin(
         self, auth_client, shop, shop_admin, tg_outbox, django_capture_on_commit_callbacks
     ):
         other_admin = UserFactory(shop=shop, telegram_chat_id=9002, language="ru")
@@ -620,7 +627,9 @@ class TestNotifications:
                 format="json",
                 HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()),
             )
-        assert [payload["chat_id"] for payload in sent(tg_outbox)] == [9002]  # the author is not notified
+        # The admin's own order too: the receipt is what they deliver from.
+        assert sorted(payload["chat_id"] for payload in sent(tg_outbox)) == [9001, 9002]
+        assert len(sent(tg_outbox, "sendDocument")) == 2
 
     def test_names_are_html_escaped(self, shop, shop_admin, tg_outbox):
         from apps.telegram_bot.tasks import notify_new_order

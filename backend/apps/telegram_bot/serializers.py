@@ -5,6 +5,8 @@ from apps.catalog.models import Category, Product
 from apps.orders.models import Order, OrderItem
 from apps.orders.serializers import ItemInputSerializer
 
+from .models import TelegramChat
+
 
 class LinkSerializer(serializers.Serializer):
     url = serializers.URLField()
@@ -19,6 +21,19 @@ class TelegramStatusSerializer(serializers.Serializer):
     linked = serializers.BooleanField()
     configured = serializers.BooleanField()
     bot_username = serializers.CharField(allow_blank=True)
+    bot_enabled = serializers.BooleanField(help_text="Platform switch (super admin)")
+    shop_enabled = serializers.BooleanField(help_text="This shop's switch (shop admin)")
+
+
+class SwitchSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+
+
+class AdminBotSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    configured = serializers.BooleanField()
+    bot_username = serializers.CharField(allow_blank=True)
+    paused_shops = serializers.IntegerField(help_text="Shops that switched their own bot off")
 
 
 # ---------------------------------------------------------------------------------------------- Mini App
@@ -54,6 +69,11 @@ class TmaSessionSerializer(serializers.Serializer):
     refresh = serializers.CharField()
     shop = TmaShopSerializer()
     customer = TmaCustomerSerializer()
+    language = serializers.ChoiceField(
+        choices=TelegramChat.Language.choices,
+        allow_null=True,
+        help_text="Language picked in the bot (/lang); null = follow the Telegram app.",
+    )
 
 
 class TmaMeSerializer(serializers.Serializer):

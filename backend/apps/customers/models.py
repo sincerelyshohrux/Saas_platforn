@@ -72,6 +72,12 @@ class Customer(TenantModel):
             models.Index(fields=["shop", "balance"], name="customer_shop_balance_idx"),
             models.Index(fields=["shop", "phone"], name="customer_shop_phone_idx"),
             models.Index(fields=["shop", "last_order_at"], name="customer_shop_last_order_idx"),
+            # Bot: "which shops is this Telegram user a customer of" (no shop known yet).
+            models.Index(
+                fields=["telegram_id"],
+                condition=models.Q(telegram_id__isnull=False),
+                name="customer_telegram_idx",
+            ),
             GinIndex(name="customer_name_trgm", fields=["name"], opclasses=["gin_trgm_ops"]),
             GinIndex(name="customer_phone_trgm", fields=["phone"], opclasses=["gin_trgm_ops"]),
         ]

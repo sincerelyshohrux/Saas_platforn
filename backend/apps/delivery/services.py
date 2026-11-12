@@ -58,10 +58,13 @@ def _plate(raw: str) -> str:
     return plate
 
 
+COURIER_ROLES = (Role.DRIVER, Role.AGENT, Role.SHOP_ADMIN)
+
+
 def _driver_of(shop_id, driver_id):
     from apps.accounts.models import User
 
-    driver = User.objects.filter(shop_id=shop_id, role=Role.DRIVER, id=driver_id).first()
+    driver = User.objects.filter(shop_id=shop_id, role__in=COURIER_ROLES, id=driver_id).first()
     if driver is None:
         raise NotFound()
     return driver
@@ -223,21 +226,24 @@ def _write_stops(trip: DeliveryTrip, orders: list[Order]) -> None:
     trip.planned_weight_kg = sum(weights.values(), ZERO3)
 
 
-def _check_vehicle_and_driver(shop_id, vehicle_id, driver_id) -> tuple[Vehicle, object]:
-    vehicle = Vehicle.objects.filter(shop_id=shop_id, id=vehicle_id).first()
-    if vehicle is None:
-        raise NotFound()
-    if not vehicle.is_active:
-        raise ValidationError({"vehicle_id": ["Mashina faol emas."]})
+def _check_vehicle_and_driver(shop_id, vehicle_id, driver_id) -> tuple[Vehicle | None, object]:
+    """The vehicle is optional: agents and the shop admin may deliver with their own transport."""
+    vehicle = None
+    if vehicle_id is not None:
+        vehicle = Vehicle.objects.filter(shop_id=shop_id, id=vehicle_id).first()
+        if vehicle is None:
+            raise NotFound()
+        if not vehicle.is_active:
+            raise ValidationError({"vehicle_id": ["Mashina faol emas."]})
     driver = _driver_of(shop_id, driver_id)
     if not driver.is_active:
-        raise ValidationError({"driver_id": ["Haydovchi bloklangan."]})
+        raise ValidationError({"driver_id": ["Yetkazuvchi bloklangan."]})
     return vehicle, driver
 
 
 @transaction.atomic
 def create_trip(actor, data: dict, request=None) -> DeliveryTrip:
-    vehicle, driver = _check_vehicle_and_driver(actor.shop_id, data["vehicle_id"], data["driver_id"])
+    vehicle, driver = _check_vehicle_and_driver(actor.shop_id, data.get("vehicle_id"), data["driver_id"])
     orders = _lock_plannable_orders(actor.shop_id, data["order_ids"])
     trip = DeliveryTrip(
         shop_id=actor.shop_id,
@@ -258,6 +264,7 @@ def create_trip(actor, data: dict, request=None) -> DeliveryTrip:
         new={"number": trip.number, "orders": [o.number for o in orders], "driver": driver.username},
         request=request,
     )
+    _notify_courier(trip)
     return trip
 
 
@@ -281,6 +288,7 @@ def update_trip(actor, trip_id, data: dict, request=None) -> DeliveryTrip:
     trip = _lock_trip(actor.shop_id, trip_id)
     _require_planned(trip)
     old = {"vehicle": str(trip.vehicle_id), "driver": str(trip.driver_id), "date": str(trip.date)}
+    old_driver = trip.driver_id
     if "vehicle_id" in data or "driver_id" in data:
         vehicle, driver = _check_vehicle_and_driver(
             actor.shop_id, data.get("vehicle_id", trip.vehicle_id), data.get("driver_id", trip.driver_id)
@@ -307,6 +315,8 @@ def update_trip(actor, trip_id, data: dict, request=None) -> DeliveryTrip:
         new={"vehicle": str(trip.vehicle_id), "driver": str(trip.driver_id), "date": str(trip.date)},
         request=request,
     )
+    if trip.driver_id != old_driver:
+        _notify_courier(trip)
     return trip
 
 
@@ -561,6 +571,14 @@ def cash_handover(actor, trip_id, handed_amount: Decimal, note: str = "", reques
     return handover
 
 
+def _notify_courier(trip: DeliveryTrip) -> None:
+    """The courier gets the trip in Telegram (stops, phones, map links) once the change commits."""
+    from apps.telegram_bot.tasks import notify_trip_assigned
+
+    trip_id = str(trip.id)
+    transaction.on_commit(lambda: notify_trip_assigned.delay(trip_id))
+
+
 # ---------------------------------------------------------------------------------------------- reading
 
 
@@ -584,7 +602,9 @@ def live(shop_id, day: date) -> dict:
     trips = list(
         trips_with_progress(
             DeliveryTrip.objects.filter(shop_id=shop_id, date=day).exclude(status=TripStatus.CANCELLED)
-        ).order_by("number")
+        )
+        .select_related("cash_handover")  # TripSerializer reads it: one join instead of a query per trip
+        .order_by("number")
     )
     driver_ids = {trip.driver_id for trip in trips}
     positions = {
@@ -599,8 +619,8 @@ def live(shop_id, day: date) -> dict:
             vehicles.append(
                 {
                     "trip_id": trip.id,
-                    "vehicle_name": trip.vehicle.name,
-                    "plate_number": trip.vehicle.plate_number,
+                    "vehicle_name": trip.vehicle.name if trip.vehicle else "",
+                    "plate_number": trip.vehicle.plate_number if trip.vehicle else "",
                     "driver_name": trip.driver.full_name or trip.driver.username,
                     "latitude": position.latitude,
                     "longitude": position.longitude,
@@ -636,3 +656,76 @@ def track(shop_id, trip: DeliveryTrip) -> list[dict]:
 
 def customer_balances(customer_ids) -> dict:
     return dict(Customer.objects.filter(id__in=list(customer_ids)).values_list("id", "balance"))
+
+
+def delivery_report(shop_id, date_from: date, date_to: date, courier_id=None) -> dict:
+    """Who delivered what: per courier (driver, agent or shop admin) — trips, delivered and failed stops,
+    value delivered, cash collected — and the products each one delivered, for trips dated in the range.
+    With `courier_id`, also that courier's delivered orders."""
+    trips = DeliveryTrip.objects.filter(shop_id=shop_id, date__range=(date_from, date_to)).exclude(
+        status=TripStatus.CANCELLED
+    )
+    if courier_id:
+        trips = trips.filter(driver_id=courier_id)
+    delivered = Q(stops__status=StopStatus.DELIVERED)
+    couriers = list(
+        trips.values("driver_id", "driver__full_name", "driver__username", "driver__role")
+        .annotate(
+            trips=Count("id", distinct=True),
+            stops_delivered=Count("stops", filter=delivered),
+            stops_failed=Count("stops", filter=Q(stops__status=StopStatus.FAILED)),
+            delivered_total=Coalesce(Sum("stops__order__total", filter=delivered), ZERO2),
+            collected=Coalesce(Sum("stops__collected_amount"), ZERO2),
+            delivered_kg=Coalesce(Sum("stops__weight_kg", filter=delivered), ZERO3),
+        )
+        .order_by("-stops_delivered", "driver__full_name")
+    )
+    # One join path stop → order → items: each delivered order counts once, for the courier who delivered it.
+    products = list(
+        DeliveryStop.objects.filter(trip__in=trips, status=StopStatus.DELIVERED)
+        .values(
+            courier_id=F("trip__driver_id"),
+            product_id=F("order__items__product_id"),
+            product_code=F("order__items__product_code"),
+            product_name=F("order__items__product_name"),
+            unit=F("order__items__unit"),
+        )
+        .annotate(
+            quantity=Sum(F("order__items__quantity") - F("order__items__returned_quantity")),
+            amount=Coalesce(Sum("order__items__line_total"), ZERO2),
+            orders=Count("order_id", distinct=True),
+        )
+        .order_by("courier_id", "-quantity", "product_name")
+    )
+    deliveries = []
+    if courier_id:
+        deliveries = list(
+            DeliveryStop.objects.filter(trip__in=trips, status=StopStatus.DELIVERED)
+            .select_related("order", "customer", "trip")
+            .order_by("-completed_at")[:300]
+        )
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "couriers": [
+            {
+                "id": row["driver_id"],
+                "name": row["driver__full_name"] or row["driver__username"],
+                "role": row["driver__role"],
+                **{
+                    key: row[key]
+                    for key in (
+                        "trips",
+                        "stops_delivered",
+                        "stops_failed",
+                        "delivered_total",
+                        "collected",
+                        "delivered_kg",
+                    )
+                },
+            }
+            for row in couriers
+        ],
+        "products": products,
+        "deliveries": deliveries,
+    }

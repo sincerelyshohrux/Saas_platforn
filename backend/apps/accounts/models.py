@@ -66,7 +66,15 @@ class User(AbstractUser):
                 name="user_role_valid",
             ),
         ]
-        indexes = [models.Index(fields=["shop", "role"], name="user_shop_role_idx")]
+        indexes = [
+            models.Index(fields=["shop", "role"], name="user_shop_role_idx"),
+            # Every incoming bot message looks the sender up by chat id.
+            models.Index(
+                fields=["telegram_chat_id"],
+                condition=models.Q(telegram_chat_id__isnull=False),
+                name="user_telegram_chat_idx",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.username
