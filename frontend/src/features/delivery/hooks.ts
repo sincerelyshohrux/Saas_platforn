@@ -137,3 +137,11 @@ export function useDriverAction() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: deliveryKeys.driver }),
   })
 }
+
+export function useDeliveryReport(params: { date_from: string; date_to: string; courier?: string }) {
+  return useQuery({
+    queryKey: [...deliveryKeys.all, 'report', params],
+    queryFn: () => deliveryApi.getReport(params),
+    placeholderData: keepPreviousData,
+  })
+}

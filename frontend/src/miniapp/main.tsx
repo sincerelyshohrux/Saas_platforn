@@ -4,7 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Providers } from '@/app/providers'
-import i18n from '@/shared/i18n'
+import i18n, { loadLanguage } from '@/shared/i18n'
 import { isLanguage } from '@/shared/i18n/language'
 
 import { App } from './App'
@@ -17,8 +17,11 @@ const dark = app?.initData
   : window.matchMedia('(prefers-color-scheme: dark)').matches
 document.documentElement.classList.toggle('dark', dark)
 const language = app?.initDataUnsafe.user?.language_code?.slice(0, 2)
-if (isLanguage(language)) void i18n.changeLanguage(language)
-document.documentElement.lang = i18n.language
+const ready = isLanguage(language)
+  ? loadLanguage(language)
+      .then(() => i18n.changeLanguage(language))
+      .catch(() => undefined)
+  : Promise.resolve()
 
 if (app?.initData) {
   app.ready()
@@ -33,10 +36,13 @@ if (app?.initData) {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Providers>
-      <App />
-    </Providers>
-  </StrictMode>,
-)
+void ready.finally(() => {
+  document.documentElement.lang = i18n.language
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Providers>
+        <App />
+      </Providers>
+    </StrictMode>,
+  )
+})

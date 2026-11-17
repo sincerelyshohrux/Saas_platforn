@@ -1,7 +1,7 @@
 # Karvon
 
 Multi-tenant sales platform for wholesale/distribution businesses in Uzbekistan.
-Spec: [docs/PROMPT.md](docs/PROMPT.md) · Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) · Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md)
+Spec: [docs/PROMPT.md](docs/PROMPT.md) · Deploy: [docs/DEPLOY.md](docs/DEPLOY.md) · Security: [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) · Decisions: [docs/DECISIONS.md](docs/DECISIONS.md) · Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md)
 
 ```
 backend/   Django 5.2 + DRF + PostgreSQL + Redis + Celery

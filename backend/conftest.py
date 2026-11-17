@@ -15,6 +15,12 @@ def _clear_cache():
 
 
 @pytest.fixture(autouse=True)
+def _private_media_root(settings, tmp_path):
+    """Receipts and import files go to a throwaway folder (never the developer's real one)."""
+    settings.PRIVATE_MEDIA_ROOT = tmp_path / "private_media"
+
+
+@pytest.fixture(autouse=True)
 def tg_outbox(monkeypatch):
     """Never call the real Telegram API in tests: every Bot API call is recorded here as (method, payload)."""
     calls: list[tuple[str, dict]] = []

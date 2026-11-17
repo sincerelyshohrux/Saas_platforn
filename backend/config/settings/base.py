@@ -131,7 +131,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))  # public: product images only
+# Receipts and import files: never served by the web server, only streamed by permission-checked views.
+PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_media")))
 
 REDIS_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CACHES = {
@@ -170,7 +172,15 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "COERCE_DECIMAL_TO_STRING": True,
+    # Applied to every view (views with their own throttle_classes replace these). Anonymous requests are
+    # not counted here: the only public endpoints (login, Mini App auth, webhook) have their own limits.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "apps.core.throttles.UserBurstThrottle",
+        "apps.core.throttles.UserSustainedThrottle",
+    ],
     "DEFAULT_THROTTLE_RATES": {
+        "user_burst": env("THROTTLE_USER_BURST", "300/min"),
+        "user_sustained": env("THROTTLE_USER_SUSTAINED", "6000/hour"),
         "login_ip": "20/min",
         "tma_auth": "30/min",
         "burst": "120/min",
@@ -265,6 +275,9 @@ LOGIN_LOCKOUT_MAX_FAILURES = 5
 LOGIN_LOCKOUT_WINDOW_SECONDS = 15 * 60
 LOGIN_LOCKOUT_SECONDS = 15 * 60
 LOGIN_USERNAME_ALERT_THRESHOLD = 50
+LOGIN_USERNAME_SLOWDOWN_THRESHOLD = 20
+LOGIN_USERNAME_SLOWDOWN_SECONDS = 30
+LOGIN_KNOWN_IP_SECONDS = 30 * 24 * 3600
 IDEMPOTENCY_TTL_HOURS = 24
 IDEMPOTENCY_STALE_SECONDS = 120
 

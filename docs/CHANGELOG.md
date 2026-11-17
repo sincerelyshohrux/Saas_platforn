@@ -1,5 +1,76 @@
 # Changelog
 
+## Security hardening and production deployment kit (2026-11-17)
+
+Security (fixes from `docs/SECURITY_AUDIT.md`)
+- Payment receipts and import files moved to a private storage (`PRIVATE_MEDIA_ROOT`, `apps.core.storage`) that the web server never serves; only product images stay in the public `MEDIA_ROOT`. Migration `catalog 0005`; `manage.py move_private_media` moves existing files (run automatically on deploy).
+- Receipt downloads are sent as attachments with `Content-Security-Policy: sandbox`.
+- Every authenticated API request is rate limited per user (300/min, 6000/hour; `THROTTLE_USER_*`).
+- Distributed password guessing: after 20 failures for one username within an hour, IPs that never signed in to that account wait 30 s between attempts (423 `login_slowed`); known IPs are not affected.
+- The shop WebSocket closes when its access token expires (the client refreshes and reconnects), so revoked sessions stop receiving events.
+- XLSX imports refuse zip bombs (uncompressed size and ratio checked before openpyxl).
+- The dashboard's inline theme script moved to `/theme-init.js` so the CSP can forbid inline scripts.
+- 775 backend tests (10 new in `apps/core/tests/test_hardening.py`), 179 frontend tests.
+
+Deployment
+- `docker-compose.prod.yml`: Caddy (automatic HTTPS, CSP and security headers, `/api` + `/ws` proxy, only `/media/products/` public), backend (gunicorn + uvicorn, health check), Celery worker and beat (production settings), PostgreSQL 16, Redis with a password, one-shot `migrate`.
+- `frontend/Dockerfile` (build + Caddy), `deploy/Caddyfile`, `.env.prod.example`, `deploy/karvon.sh` (check, up, update, logs, superadmin, webhook, backup), `deploy/backup.sh` (daily DB + files, 14 days).
+- GitHub Actions CI: backend lint/tests/migrations/deploy checks/pip-audit, frontend lint/typecheck/tests/build/npm audit, Docker image builds and Caddyfile validation.
+- Guide: `docs/DEPLOY.md`.
+
+## Phase 10.3 — Agents and the shop admin as couriers, "who delivered what" (2026-11-12)
+
+Backend
+- A trip's courier can be a driver, an agent or the shop admin themself; the vehicle is optional ("own transport"; migration `delivery 0002`). Couriers use the same trip API (`/driver/trips/`, stop actions) and see only their own trips; customers and other shops' users are refused.
+- The courier gets the trip in Telegram when it is created or reassigned: every stop with the customer, order number and total, phone, address, a Google Maps link (or "no location"), and a link to open the trip.
+- `GET /delivery/report/?date_from&date_to&courier` (shop admin): per courier — trips, delivered and failed stops, value delivered, cash collected, weight — and the products each courier delivered (quantity net of returns, amount, number of orders); with `courier`, also their delivered orders. Covered by the N+1 guard.
+- 765 backend tests (was 754).
+
+Frontend
+- Trip planner: "Courier" list with "Me (admin)", drivers and agents (role shown); vehicle can be "Own transport".
+- Delivery → "Who delivered what" tab: date range, courier table, click a courier for their products and delivered orders.
+- "My deliveries" in the shop menu for agents and the shop admin: the driver's trip pages (start, arrive, deliver with cash, fail, set location) under `/shop/my-trips`.
+- Trips without a vehicle show "Own transport"; the trips table shows the courier's role.
+- 179 frontend tests.
+
+Verified in the browser (QA shop): trip planned for agent Sardor with own transport; report shows the driver's delivered pens (4 pcs, 6 000) and the agent's open trip; "My deliveries" opens for the shop admin. Not checked in the browser: an agent delivering from their phone (covered by API tests).
+
+## Phase 10.2 — Bot language choice and order receipts in Telegram (2026-11-12)
+
+Backend
+- Language picker: the first `/start` shows 🇺🇿 O'zbekcha / 🇷🇺 Русский / 🇬🇧 English buttons; an invite or staff link opened before choosing waits for the choice (1 hour) and then runs. `/lang` changes it any time (bot menu command added). The choice is stored per chat (`TelegramChat`, migration `telegram_bot 0002`) and wins everywhere: bot replies, new-order alerts, subscription and payment messages, and the Mini App (`language` in the `/tma/auth/` session).
+- Receipts: every new order — entered by the shop admin, by an agent or by the customer in the Mini App — sends a receipt in Telegram (text + PDF) to:
+  - every linked shop admin, including the author, with the customer's phone, address, a Google Maps link to the delivery point (or a "no location" warning) and the customer's debt after the order;
+  - the customer, when linked to Telegram, in their chosen language (Uzbek by default), with their total debt or advance.
+  Respects both bot switches; a retry after the text never sends it twice; long orders list 25 lines in the text (the PDF has all of them).
+- Bot API client can upload files (multipart `sendDocument`); webhook/polling now also receive `callback_query` (re-run `telegram_bot set-webhook` in production).
+- 754 backend tests (was 734).
+
+Frontend
+- Mini App switches to the language picked in the bot.
+
+## Phase 10.1 — Shop profiles for the owner, bot switches, speed check (2026-11-12)
+
+Backend
+- Owner's shop profile: `GET /admin/shops/{id}/overview/?month=YYYY-MM` — month summary (revenue, profit, orders), 6-month chart, top products and customers, order sources, receivables (who owes and how much, advances), catalog counts, recent orders, staff with last sign-in, Telegram state. 17 SQL queries whatever the shop size.
+- Telegram bot switches. Platform-wide (owner, `GET/POST /admin/telegram/`): when off, the bot answers everyone "technical works" (once per chat per 10 minutes), sends nothing, Mini App returns 403 `bot_paused`. Per shop (shop admin, `POST /telegram/shop-switch/`): only that shop's alerts, staff linking, invites and Mini App stop (`shop_bot_paused`); platform messages (subscription reminders, payment results) still go out. Both are audited (`platform.telegram_bot`, `shop.telegram`); the link status returns `bot_enabled` and `shop_enabled`.
+- Last seen: `last_login` is now set on sign-in and on each session refresh (simplejwt's own update was off, so it was always empty).
+- Speed: N+1 fixed on `/delivery/live/` (cash handover per trip); partial indexes for Telegram chat lookups on users and customers; new N+1 guard test over 43 endpoints (query count at 1 vs 4 batches of data must not grow); opt-in large-shop speed test (`PERF=1`).
+- Telegram TLS uses the certifi CA bundle (macOS Python had none, so the bot could not reach Telegram).
+- Migrations: `shops 0005` (switches), `accounts 0004` and `customers 0003` (`telegram_lookup_idx`).
+- 734 backend tests (was 718), 1 opt-in speed test skipped by default.
+
+Frontend
+- Owner: shop name in the shops table opens the shop profile (badges, 8 KPI cards, monthly chart, top lists, recent orders, staff, the shop's full activity log). The activity feed is shared with the audit log page.
+- Owner Settings: "Telegram bot (whole platform)" card with a switch and a confirm step before turning it off.
+- Shop admin Settings → Telegram: switch for the shop's bot, paused notices, link button disabled while paused.
+- Only Uzbek is bundled; Russian/English load on demand (language chunk 214 → 109 kB, gzip 72 → 40 kB).
+- 177 frontend tests.
+
+Speed check (`PERF=1`, 3000 customers, 1500 products, 20 000 orders / 60 000 lines, 40 000 ledger rows, 20 000 audit rows, 301 shops, 130 MB database, cache off): all 23 screens 2–46 ms median (slowest: customer map 46 ms, shop profile 36 ms; budget 300 ms).
+
+Verified in the browser: shop profile on the QA shop; shop switch off/on (notice, disabled link); owner switch off (confirm dialog, "paused" badge) and back on.
+
 ## Phase 10 — Subscription payments and AI assistant (2026-11-12)
 
 Backend

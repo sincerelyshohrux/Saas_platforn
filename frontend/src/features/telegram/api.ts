@@ -5,6 +5,17 @@ export interface TelegramStatus {
   linked: boolean
   configured: boolean
   bot_username: string
+  /** Platform-wide switch (owner). */
+  bot_enabled: boolean
+  /** This shop's own switch (shop admin). */
+  shop_enabled: boolean
+}
+
+export interface AdminBotState {
+  enabled: boolean
+  configured: boolean
+  bot_username: string
+  paused_shops: number
 }
 
 export interface TelegramLink {
@@ -19,6 +30,22 @@ export interface CustomerInvite extends TelegramLink {
 
 export const telegramKeys = {
   status: ['telegram', 'status'] as const,
+  admin: ['telegram', 'admin'] as const,
+}
+
+export async function setShopBotEnabled(enabled: boolean): Promise<boolean> {
+  const { data } = await api.post<{ enabled: boolean }>('/telegram/shop-switch/', { enabled })
+  return data.enabled
+}
+
+export async function getAdminBot(): Promise<AdminBotState> {
+  const { data } = await api.get<AdminBotState>('/admin/telegram/')
+  return data
+}
+
+export async function setAdminBotEnabled(enabled: boolean): Promise<AdminBotState> {
+  const { data } = await api.post<AdminBotState>('/admin/telegram/', { enabled })
+  return data
 }
 
 export async function getTelegramStatus(): Promise<TelegramStatus> {

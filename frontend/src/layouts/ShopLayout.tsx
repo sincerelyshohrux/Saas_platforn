@@ -62,6 +62,7 @@ export default function ShopLayout() {
           badge: isAdmin && !onOrders ? unseen : undefined,
         },
         { to: '/shop/customers', label: t('nav.customers'), icon: <IconUsers /> },
+        { to: '/shop/my-trips', label: t('nav.my_trips'), icon: <IconTruck /> },
         ...(isAdmin
           ? [
               { to: '/shop/debts', label: t('nav.debts'), icon: <IconWallet /> },

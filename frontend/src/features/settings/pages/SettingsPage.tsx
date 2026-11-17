@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { REGIONS } from '@/features/admin/types'
 import { ChangePasswordForm } from '@/features/auth/components/ChangePasswordForm'
 import { useAuthStore } from '@/features/auth/store'
+import { AdminBotPanel } from '@/features/telegram/components/AdminBotPanel'
 import { TelegramLinkPanel } from '@/features/telegram/components/TelegramLinkPanel'
 import { toApiError } from '@/shared/api/errors'
 import { errorMessage } from '@/shared/i18n'
@@ -221,6 +222,7 @@ export default function SettingsPage() {
         <SecuritySection />
       </div>
       {canLinkTelegram && <TelegramLinkPanel />}
+      {role === 'SUPER_ADMIN' && <AdminBotPanel />}
       {isShopAdmin && <SubscriptionPanel />}
       {isShopAdmin && <ShopSection />}
     </div>

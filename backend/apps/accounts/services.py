@@ -26,6 +26,13 @@ def login(request, username: str, password: str) -> tuple[User, str, str]:
             status_code=status.HTTP_423_LOCKED,
         )
 
+    if lockout.is_slowed(username, ip):
+        raise BusinessError(
+            "login_slowed",
+            "Bu login'ga ko'p noto'g'ri urinish bo'ldi. 30 soniyadan keyin qayta urinib ko'ring.",
+            status_code=status.HTTP_423_LOCKED,
+        )
+
     # ModelBackend runs the hasher even for unknown usernames (no timing oracle) and rejects inactive users.
     user = authenticate(request, username=username, password=password)
     if user is None:

@@ -90,7 +90,8 @@
     "driver_trips": "Мои рейсы",
     "section_delivery": "Доставка",
     "payments": "Платежи",
-    "assistant": "AI-помощник"
+    "assistant": "AI-помощник",
+    "my_trips": "Мои доставки"
   },
   "admin": {
     "home_title": "Добро пожаловать, {{name}}",
@@ -311,7 +312,9 @@
     "payment_under_review": "Предыдущий чек ещё проверяется.",
     "payment_closed": "Этот счёт уже закрыт.",
     "payment_not_submitted": "Чек ещё не отправлен или уже рассмотрен.",
-    "subscription_unlimited": "У магазина безлимитный тариф — оплата не нужна."
+    "subscription_unlimited": "У магазина безлимитный тариф — оплата не нужна.",
+    "bot_paused": "Telegram-бот временно остановлен на технические работы.",
+    "shop_bot_paused": "Магазин временно выключил Telegram-бота."
   },
   "units": {
     "dona": "шт",
@@ -1079,7 +1082,30 @@
     "cash_handed": "Принятая сумма",
     "cash_accept": "Принять",
     "cash_ok": "касса сдана",
-    "cash_done": "Касса принята: {{handed}} (ожидалось {{expected}}, разница {{difference}})"
+    "cash_done": "Касса принята: {{handed}} (ожидалось {{expected}}, разница {{difference}})",
+    "courier": "Доставщик",
+    "courier_me": "Я сам (админ)",
+    "own_transport": "Свой транспорт",
+    "tab_report": "Кто что доставил",
+    "report_from": "С",
+    "report_to": "По",
+    "report_hint": "По дате рейса. Нажмите строку — товары и заказы этого доставщика.",
+    "report_empty": "В этом периоде рейсов нет",
+    "report_products": "Товары, доставленные: {{name}}",
+    "report_no_products": "Доставленных заказов пока нет",
+    "report_product": "Товар",
+    "report_qty": "Кол-во",
+    "report_amount": "Сумма",
+    "report_orders_one": "{{count}} заказ",
+    "report_orders_other": "{{count}} заказ(ов)",
+    "report_deliveries": "Доставленные заказы",
+    "report_cash": "наличные: {{amount}}",
+    "report_trips": "Рейсы",
+    "report_delivered": "Доставлено",
+    "report_failed": "Не доставлено",
+    "report_value": "Сумма доставленного",
+    "report_collected": "Собрано денег",
+    "report_weight": "Вес"
   },
   "driver": {
     "title": "Мои рейсы",
@@ -1137,7 +1163,23 @@
     "share": "Отправить в Telegram",
     "share_text": "{{name}}, заказывайте у нас через Telegram:",
     "invite_expires": "Приглашение действует до {{time}}",
-    "customer_unlink_text": "{{name}} не сможет заказывать через Telegram, пока не получит новое приглашение."
+    "customer_unlink_text": "{{name}} не сможет заказывать через Telegram, пока не получит новое приглашение.",
+    "shop_switch": "Telegram-бот магазина",
+    "shop_switch_hint": "Если выключить: уведомления о заказах, Mini App для клиентов, приглашения и привязка сотрудников остановятся только в вашем магазине.",
+    "platform_paused": "Telegram-бот временно остановлен платформой (технические работы).",
+    "shop_paused_admin": "Бот выключен для вашего магазина: клиенты не могут заказывать через Mini App, уведомления не приходят.",
+    "shop_paused": "Администратор магазина временно выключил Telegram-бота.",
+    "admin_title": "Telegram-бот (вся платформа)",
+    "admin_subtitle": "Остановите бота для всех на время обновлений или технических работ",
+    "bot_running": "Работает",
+    "bot_stopped": "Остановлен",
+    "admin_switch": "Бот включён",
+    "admin_switch_hint": "Если выключить, бот никого не обслуживает: уведомления не отправляются, Mini App закрыт, на сообщения отвечает «технические работы».",
+    "admin_stopped_note": "Сейчас бот остановлен для всех. Включите его после завершения работ.",
+    "paused_shops": "Магазинов, выключивших бота у себя: {{count}}",
+    "admin_off_title": "Остановить бота для всех?",
+    "admin_off_confirm": "Остановить",
+    "admin_off_text": "Бот перестанет работать для всех магазинов, сотрудников и клиентов. Уведомления за это время не будут отправлены позже."
   },
   "realtime": {
     "new_order": "Новый заказ №{{number}}"
@@ -1268,5 +1310,36 @@
     "owes": "долг",
     "advance": "аванс",
     "settled": "расчёт закрыт"
+  },
+  "shop_profile": {
+    "back": "Список магазинов",
+    "month": "Месяц",
+    "plan_until": "Подписка до {{date}}",
+    "unlimited": "Безлимитная подписка",
+    "bot_paused": "Telegram-бот выключен",
+    "last_activity": "Последняя активность: {{time}}",
+    "orders": "Заказы",
+    "orders_all_time": "Всего: {{count}}",
+    "average_order": "Средний заказ",
+    "customers": "Активные клиенты",
+    "customers_total": "Всего: {{count}}",
+    "debt": "Долги клиентов",
+    "debtors": "Должников: {{count}}",
+    "advance": "Авансы",
+    "stock_value": "Склад (по себестоимости)",
+    "products": "Товаров: {{count}} · закончилось: {{out}}",
+    "top_products": "Самые продаваемые товары",
+    "top_customers": "Крупнейшие клиенты",
+    "customer_line": "Заказов: {{count}} · баланс {{balance}}",
+    "recent_orders": "Последние заказы",
+    "no_orders": "Заказов пока нет",
+    "customer": "Клиент",
+    "author": "Кто создал",
+    "total": "Сумма",
+    "when": "Время",
+    "staff": "Сотрудники",
+    "blocked": "Заблокирован",
+    "last_login": "Последний вход: {{time}}",
+    "activity": "Все действия"
   }
 }

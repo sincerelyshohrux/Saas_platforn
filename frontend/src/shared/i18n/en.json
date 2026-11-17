@@ -90,7 +90,8 @@
     "driver_trips": "My trips",
     "section_delivery": "Delivery",
     "payments": "Payments",
-    "assistant": "AI assistant"
+    "assistant": "AI assistant",
+    "my_trips": "My deliveries"
   },
   "admin": {
     "home_title": "Welcome, {{name}}",
@@ -311,7 +312,9 @@
     "payment_under_review": "The previous receipt is still under review.",
     "payment_closed": "This invoice is already closed.",
     "payment_not_submitted": "The receipt was not sent yet or is already reviewed.",
-    "subscription_unlimited": "Your shop has an unlimited plan — no payment needed."
+    "subscription_unlimited": "Your shop has an unlimited plan — no payment needed.",
+    "bot_paused": "The Telegram bot is paused for maintenance.",
+    "shop_bot_paused": "The shop has paused its Telegram bot."
   },
   "units": {
     "dona": "pcs",
@@ -1079,7 +1082,30 @@
     "cash_handed": "Amount received",
     "cash_accept": "Accept",
     "cash_ok": "cash handed over",
-    "cash_done": "Cash received: {{handed}} (expected {{expected}}, difference {{difference}})"
+    "cash_done": "Cash received: {{handed}} (expected {{expected}}, difference {{difference}})",
+    "courier": "Courier",
+    "courier_me": "Me (admin)",
+    "own_transport": "Own transport",
+    "tab_report": "Who delivered what",
+    "report_from": "From",
+    "report_to": "To",
+    "report_hint": "By trip date. Click a row to see that courier's products and orders.",
+    "report_empty": "No trips in this period",
+    "report_products": "Products delivered by {{name}}",
+    "report_no_products": "No delivered orders yet",
+    "report_product": "Product",
+    "report_qty": "Quantity",
+    "report_amount": "Amount",
+    "report_orders_one": "{{count}} order",
+    "report_orders_other": "{{count}} orders",
+    "report_deliveries": "Delivered orders",
+    "report_cash": "cash: {{amount}}",
+    "report_trips": "Trips",
+    "report_delivered": "Delivered",
+    "report_failed": "Failed",
+    "report_value": "Value delivered",
+    "report_collected": "Cash collected",
+    "report_weight": "Weight"
   },
   "driver": {
     "title": "My trips",
@@ -1137,7 +1163,23 @@
     "share": "Send in Telegram",
     "share_text": "{{name}}, order from our shop in Telegram:",
     "invite_expires": "The invite is valid until {{time}}",
-    "customer_unlink_text": "{{name}} won't be able to order via Telegram until they get a new invite."
+    "customer_unlink_text": "{{name}} won't be able to order via Telegram until they get a new invite.",
+    "shop_switch": "Telegram bot for this shop",
+    "shop_switch_hint": "When off: order alerts, the customers' Mini App, invites and staff linking stop for your shop only.",
+    "platform_paused": "The Telegram bot is paused by the platform (maintenance).",
+    "shop_paused_admin": "The bot is off for your shop: customers cannot order in the Mini App and no alerts are sent.",
+    "shop_paused": "The shop administrator has paused the Telegram bot.",
+    "admin_title": "Telegram bot (whole platform)",
+    "admin_subtitle": "Stop the bot for everyone during updates or maintenance",
+    "bot_running": "Running",
+    "bot_stopped": "Stopped",
+    "admin_switch": "Bot enabled",
+    "admin_switch_hint": "When off, the bot serves nobody: no alerts are sent, the Mini App closes and messages get a \"maintenance\" reply.",
+    "admin_stopped_note": "The bot is stopped for everyone. Turn it back on when you are done.",
+    "paused_shops": "{{count}} shops turned the bot off for themselves",
+    "admin_off_title": "Stop the bot for everyone?",
+    "admin_off_confirm": "Stop",
+    "admin_off_text": "The bot stops for all shops, staff and customers. Alerts from this period are not sent later."
   },
   "realtime": {
     "new_order": "New order #{{number}}"
@@ -1268,5 +1310,36 @@
     "owes": "owes",
     "advance": "advance",
     "settled": "settled"
+  },
+  "shop_profile": {
+    "back": "All shops",
+    "month": "Month",
+    "plan_until": "Plan until {{date}}",
+    "unlimited": "Unlimited plan",
+    "bot_paused": "Telegram bot off",
+    "last_activity": "Last activity: {{time}}",
+    "orders": "Orders",
+    "orders_all_time": "All time: {{count}}",
+    "average_order": "Average order",
+    "customers": "Active customers",
+    "customers_total": "Total: {{count}}",
+    "debt": "Customer debt",
+    "debtors": "{{count}} debtors",
+    "advance": "Advances",
+    "stock_value": "Stock (at cost)",
+    "products": "{{count}} products · {{out}} out of stock",
+    "top_products": "Best-selling products",
+    "top_customers": "Largest customers",
+    "customer_line": "{{count}} orders · balance {{balance}}",
+    "recent_orders": "Latest orders",
+    "no_orders": "No orders yet",
+    "customer": "Customer",
+    "author": "Created by",
+    "total": "Total",
+    "when": "Time",
+    "staff": "Staff",
+    "blocked": "Blocked",
+    "last_login": "Last sign-in: {{time}}",
+    "activity": "All activity"
   }
 }

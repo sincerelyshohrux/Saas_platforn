@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 class HealthView(APIView):
     authentication_classes: list = []
     permission_classes = [AllowAny]
+    throttle_classes: list = []  # polled by Docker and uptime monitors
 
     @extend_schema(responses={200: dict, 503: dict})
     def get(self, request):

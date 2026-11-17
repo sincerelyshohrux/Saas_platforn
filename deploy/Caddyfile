@@ -1,0 +1,79 @@
+# Karvon production web server (Caddy 2).
+# - HTTPS certificates are issued and renewed automatically (Let's Encrypt) for $DOMAIN.
+# - /api/* and /ws/* go to Django (ASGI); everything else is the React build.
+# - Only product images are public under /media/products/. Receipts and import files are in a separate
+#   volume that this container does not even mount.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
+		Cross-Origin-Opener-Policy "same-origin-allow-popups"
+		-Server
+	}
+
+	# ------------------------------------------------------------------ API + WebSocket → Django
+	@backend path /api/* /ws/*
+	handle @backend {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy backend:8000 {
+			# Exactly one proxy (this one) sits in front of Django (NUM_PROXIES=1): overwrite whatever
+			# X-Forwarded-For the client sent with the real peer address.
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# ------------------------------------------------------------------ public media (product images only)
+	handle_path /media/products/* {
+		root * /srv/media/products
+		file_server
+		header Cache-Control "public, max-age=2592000, immutable"
+		header X-Content-Type-Options "nosniff"
+	}
+	handle /media/* {
+		respond 404
+	}
+
+	# ------------------------------------------------------------------ Telegram Mini App
+	# Telegram Web/Desktop shows the Mini App inside an iframe, so it may be framed by Telegram only.
+	handle /tma.html {
+		root * /srv/app
+		file_server
+		header Cache-Control "no-cache"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org"
+	}
+
+	# ------------------------------------------------------------------ dashboard (SPA)
+	handle {
+		root * /srv/app
+		# Hashed build assets never change: cache for a year. index.html: always revalidate.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.openstreetmap.org; connect-src 'self' wss://{$DOMAIN}; font-src 'self' data:; object-src 'self' blob:; frame-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		header X-Frame-Options "DENY"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Optional: uncomment after adding a DNS record for www (otherwise certificate issuance keeps failing).
+# www.{$DOMAIN} {
+# 	redir https://{$DOMAIN}{uri} permanent
+# }

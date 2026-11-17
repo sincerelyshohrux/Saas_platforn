@@ -182,7 +182,7 @@ function CustomerForm({
                 {duplicates.map((other, index) => (
                   <span key={other.id}>
                     {index > 0 && ', '}
-                    <Link to={`/shop/customers/${other.id}`} className="underline" target="_blank">
+                    <Link to={`/shop/customers/${other.id}`} className="underline" target="_blank" rel="noopener noreferrer">
                       {other.name}
                     </Link>
                   </span>

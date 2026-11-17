@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
@@ -117,7 +118,12 @@ export function ShopsTable({
             : shops.map((shop) => (
                 <tr key={shop.id} className="align-top hover:bg-subtle">
                   <td className="px-4 py-3">
-                    <p className="font-medium">{shop.name}</p>
+                    <Link
+                      to={`/admin/shops/${shop.id}`}
+                      className="font-medium text-brand-700 hover:underline dark:text-brand-300"
+                    >
+                      {shop.name}
+                    </Link>
                     <p className="font-mono text-xs text-muted">{shop.slug}</p>
                   </td>
                   <td className="px-4 py-3">

@@ -57,12 +57,32 @@ def _find_header(
     raise ImportFileError(f"Majburiy ustunlar topilmadi: {missing}. Kerakli ustunlar: {hint}.")
 
 
+XLSX_MAX_UNCOMPRESSED = 100 * 1024 * 1024
+XLSX_MAX_RATIO = 100
+
+
+def check_xlsx_archive(fileobj) -> None:
+    """Refuse zip bombs before openpyxl inflates them (sharedStrings is loaded fully into memory)."""
+    try:
+        with zipfile.ZipFile(fileobj) as archive:
+            entries = archive.infolist()
+    except (zipfile.BadZipFile, OSError, ValueError) as exc:
+        raise ImportFileError("Excel faylni o'qib bo'lmadi (buzilgan yoki noto'g'ri format).") from exc
+    finally:
+        fileobj.seek(0)
+    total = sum(entry.file_size for entry in entries)
+    packed = sum(entry.compress_size for entry in entries) or 1
+    if total > XLSX_MAX_UNCOMPRESSED or total / packed > XLSX_MAX_RATIO:
+        raise ImportFileError("Excel fayl juda katta. Uni bir nechta kichik faylga bo'lib yuklang.")
+
+
 def read_xlsx(
     fileobj, mapper=None, missing=None, hint="kod, nom, narx"
 ) -> tuple[dict[str, int], Iterator[tuple], int]:
     """Return (mapping, data_rows_iterator, header_line). Defaults: the product import columns."""
     from .parsing import map_headers
 
+    check_xlsx_archive(fileobj)
     try:
         workbook = load_workbook(fileobj, read_only=True, data_only=True)
     except (zipfile.BadZipFile, KeyError, OSError, ValueError) as exc:

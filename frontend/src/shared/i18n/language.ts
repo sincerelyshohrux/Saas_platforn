@@ -1,4 +1,4 @@
-import i18n from './index'
+import i18n, { loadLanguage } from './index'
 
 export const LANGUAGES = ['uz', 'ru', 'en'] as const
 export type Language = (typeof LANGUAGES)[number]
@@ -34,5 +34,6 @@ export async function applyLanguage(language: Language): Promise<void> {
     // storage unavailable: still switch for this visit
   }
   document.documentElement.lang = language
+  await loadLanguage(language)
   if (i18n.language !== language) await i18n.changeLanguage(language)
 }

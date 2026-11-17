@@ -1,16 +1,24 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
-import en from './en.json'
-import ru from './ru.json'
 import uz from './uz.json'
 
 export const defaultNS = 'translation'
-export const resources = {
-  uz: { translation: uz },
-  ru: { translation: ru },
-  en: { translation: en },
+// Uzbek ships with the app (default + fallback); Russian and English load only when chosen,
+// so a first visit downloads one translation file instead of three.
+export const resources = { uz: { translation: uz } } as const
+
+const LOADERS = {
+  ru: () => import('./ru.json'),
+  en: () => import('./en.json'),
 } as const
+
+/** Make sure a language's translations are loaded (no-op for Uzbek or when already loaded). */
+export async function loadLanguage(language: string): Promise<void> {
+  if (!(language in LOADERS) || i18n.hasResourceBundle(language, defaultNS)) return
+  const module = await LOADERS[language as keyof typeof LOADERS]()
+  i18n.addResourceBundle(language, defaultNS, module.default, true, true)
+}
 
 function initialLanguage(): 'uz' | 'ru' | 'en' {
   try {
@@ -30,7 +38,14 @@ void i18n.use(initReactI18next).init({
   defaultNS,
   interpolation: { escapeValue: false },
   returnNull: false,
+  partialBundledLanguages: true,
 })
+
+/** Resolves once the starting language is loaded; the app renders after it (no flash of Uzbek). */
+export const i18nReady: Promise<void> = loadLanguage(i18n.language)
+  .then(() => i18n.changeLanguage(i18n.language))
+  .then(() => undefined)
+  .catch(() => undefined)
 
 if (typeof document !== 'undefined') document.documentElement.lang = i18n.language
 

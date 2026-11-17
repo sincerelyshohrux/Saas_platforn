@@ -38,3 +38,15 @@ export function loadPercent(plannedKg: string, capacityKg: string | null): numbe
   if (!capacityKg || Number(capacityKg) <= 0) return null
   return Math.round((Number(plannedKg) * 100) / Number(capacityKg))
 }
+
+/** Couriers use the same trip pages: drivers in their app, agents and the shop admin under /shop. */
+export function courierBase(pathname: string): { list: string; trip: (id: string) => string } {
+  return pathname.startsWith('/shop')
+    ? { list: '/shop/my-trips', trip: (id) => `/shop/my-trips/${id}` }
+    : { list: '/driver', trip: (id) => `/driver/trips/${id}` }
+}
+
+/** "Damas · 01 A 123 BC", or the "own transport" label when the trip has no vehicle. */
+export function vehicleLabel(vehicle: { name: string; plate_display: string } | null, own: string): string {
+  return vehicle ? `${vehicle.name} · ${vehicle.plate_display}` : own
+}

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAgents } from '@/features/agents/hooks'
+import { useAuthStore } from '@/features/auth/store'
 import { toApiError } from '@/shared/api/errors'
 import { errorMessage } from '@/shared/i18n'
 import { Alert } from '@/shared/ui/Alert'
@@ -18,7 +19,8 @@ import { useQueue, useSaveTrip, useVehicles } from '../hooks'
 import { formatKg, loadPercent } from '../navigation'
 import type { QueueOrder, TripDetail } from '../types'
 
-/** New trip, or edit a planned one: date, vehicle, driver and confirmed orders from the queue. */
+/** New trip, or edit a planned one: date, vehicle (optional), courier and confirmed orders from the queue.
+ * The courier can be a driver, an agent or the shop admin themself. */
 export function TripPlannerModal({
   open,
   trip,
@@ -35,10 +37,21 @@ function Planner({ trip, onClose }: { trip: TripDetail | null; onClose: (id?: st
   const { t } = useTranslation()
   const vehicles = useVehicles()
   const drivers = useAgents({ page: 1, page_size: 100 }, 'drivers')
+  const agents = useAgents({ page: 1, page_size: 100 }, 'agents')
+  const me = useAuthStore((state) => state.user)
+  const couriers = [
+    ...(me ? [{ value: me.id, label: t('delivery.courier_me') }] : []),
+    ...[
+      ...(drivers.data?.results ?? []).map((user) => ({ user, role: t('roles.DRIVER') })),
+      ...(agents.data?.results ?? []).map((user) => ({ user, role: t('roles.AGENT') })),
+    ]
+      .filter(({ user }) => user.is_active)
+      .map(({ user, role }) => ({ value: user.id, label: `${user.full_name || user.username} · ${role}` })),
+  ]
   const queue = useQueue(true)
   const save = useSaveTrip()
   const [date, setDate] = useState(trip?.date ?? todayInTashkent())
-  const [vehicleId, setVehicleId] = useState(trip?.vehicle.id ?? '')
+  const [vehicleId, setVehicleId] = useState(trip?.vehicle?.id ?? '')
   const [driverId, setDriverId] = useState(trip?.driver.id ?? '')
   const [note, setNote] = useState(trip?.note ?? '')
   const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -94,7 +107,6 @@ function Planner({ trip, onClose }: { trip: TripDetail | null; onClose: (id?: st
 
   async function submit() {
     const next: Record<string, string> = {}
-    if (!vehicleId) next.vehicle_id = t('delivery.v_vehicle')
     if (!driverId) next.driver_id = t('delivery.v_driver')
     if (selected.size === 0) next.order_ids = t('delivery.v_orders')
     setErrors(next)
@@ -105,7 +117,7 @@ function Planner({ trip, onClose }: { trip: TripDetail | null; onClose: (id?: st
         id: trip?.id ?? null,
         input: {
           date,
-          vehicle_id: vehicleId,
+          vehicle_id: vehicleId || null,
           driver_id: driverId,
           order_ids: [...selected],
           note: note.trim(),
@@ -148,20 +160,20 @@ function Planner({ trip, onClose }: { trip: TripDetail | null; onClose: (id?: st
           />
           <Select
             label={t('delivery.vehicle')}
-            placeholder={t('delivery.choose')}
-            options={(vehicles.data ?? [])
-              .filter((item) => item.is_active)
-              .map((item) => ({ value: item.id, label: `${item.name} · ${item.plate_display}` }))}
+            options={[
+              { value: '', label: t('delivery.own_transport') },
+              ...(vehicles.data ?? [])
+                .filter((item) => item.is_active)
+                .map((item) => ({ value: item.id, label: `${item.name} · ${item.plate_display}` })),
+            ]}
             value={vehicleId}
             error={errors.vehicle_id}
             onChange={(event) => onVehicle(event.target.value)}
           />
           <Select
-            label={t('delivery.driver')}
+            label={t('delivery.courier')}
             placeholder={t('delivery.choose')}
-            options={(drivers.data?.results ?? [])
-              .filter((driver) => driver.is_active)
-              .map((driver) => ({ value: driver.id, label: driver.full_name || driver.username }))}
+            options={couriers}
             value={driverId}
             error={errors.driver_id}
             onChange={(event) => setDriverId(event.target.value)}

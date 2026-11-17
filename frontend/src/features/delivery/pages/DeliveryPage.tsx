@@ -20,6 +20,7 @@ import { formatMoney } from '@/shared/utils/money'
 import { formatPhone } from '@/shared/utils/phone'
 
 import { DeliveryMap } from '../components/DeliveryMap'
+import { DeliveryReportTab } from '../components/DeliveryReport'
 import { TripStatusBadge } from '../components/StatusBadges'
 import { TripModal } from '../components/TripModal'
 import { TripPlannerModal } from '../components/TripPlannerModal'
@@ -28,7 +29,7 @@ import { useLive, useQueue, useSaveVehicle, useTrack, useTrips, useVehicles } fr
 import { formatKg } from '../navigation'
 import type { Trip, TripDetail, Vehicle } from '../types'
 
-type Tab = 'map' | 'trips' | 'vehicles' | 'drivers'
+type Tab = 'map' | 'trips' | 'report' | 'vehicles' | 'drivers'
 
 export default function DeliveryPage() {
   const { t } = useTranslation()
@@ -109,6 +110,7 @@ export default function DeliveryPage() {
             options={[
               { value: 'map', label: t('delivery.tab_map') },
               { value: 'trips', label: t('delivery.tab_trips') },
+              { value: 'report', label: t('delivery.tab_report') },
               { value: 'vehicles', label: t('delivery.tab_vehicles') },
               { value: 'drivers', label: t('delivery.tab_drivers') },
             ]}
@@ -116,6 +118,7 @@ export default function DeliveryPage() {
         </div>
         {tab === 'map' && <MapTab date={date} onOpen={setOpenTrip} />}
         {tab === 'trips' && <TripsTab date={date} onOpen={setOpenTrip} />}
+        {tab === 'report' && <DeliveryReportTab />}
         {tab === 'vehicles' && <VehiclesTab readOnly={readOnly} />}
         {tab === 'drivers' && <DriversTab readOnly={readOnly} />}
       </section>
@@ -182,12 +185,14 @@ function MapTab({ date, onOpen }: { date: string; onOpen: (id: string) => void }
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold">
-                    {t('delivery.trip_short', { number: trip.number })} · {trip.vehicle.name}
+                    {t('delivery.trip_short', { number: trip.number })} ·{' '}
+                    {trip.vehicle?.name ?? t('delivery.own_transport')}
                   </span>
                   <TripStatusBadge status={trip.status} />
                 </span>
                 <span className="text-xs text-faint">
-                  {trip.driver.name} · {trip.vehicle.plate_display}
+                  {trip.driver.name}
+                  {trip.vehicle && ` · ${trip.vehicle.plate_display}`}
                 </span>
                 <Progress trip={trip} />
               </button>
@@ -237,10 +242,15 @@ function TripsTab({ date, onOpen }: { date: string; onOpen: (id: string) => void
                 <span className="block text-xs font-normal text-faint">{formatDate(trip.date)}</span>
               </td>
               <td className="px-4 py-3">
-                {trip.vehicle.name}
-                <span className="block text-xs text-faint">{trip.vehicle.plate_display}</span>
+                {trip.vehicle?.name ?? t('delivery.own_transport')}
+                {trip.vehicle && (
+                  <span className="block text-xs text-faint">{trip.vehicle.plate_display}</span>
+                )}
               </td>
-              <td className="px-4 py-3">{trip.driver.name}</td>
+              <td className="px-4 py-3">
+                {trip.driver.name}
+                <span className="block text-xs text-faint">{t(`roles.${trip.driver.role}`)}</span>
+              </td>
               <td className="w-56 px-4 py-3">
                 <Progress trip={trip} />
               </td>

@@ -12,11 +12,13 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { CopyButton } from '@/shared/ui/CopyButton'
 import { Panel } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
+import { Switch } from '@/shared/ui/Switch'
 import { formatDateTime } from '@/shared/utils/date'
 
 import {
   createTelegramLink,
   getTelegramStatus,
+  setShopBotEnabled,
   telegramKeys,
   unlinkTelegram,
   type TelegramLink,
@@ -59,6 +61,18 @@ export function TelegramLinkPanel() {
     onError,
   })
 
+  const toggleShop = useMutation({
+    mutationFn: setShopBotEnabled,
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      setLink(null)
+      await queryClient.invalidateQueries({ queryKey: telegramKeys.status })
+    },
+    onError,
+  })
+  const isAdmin = role === 'SHOP_ADMIN'
+  const paused = status.data ? !status.data.bot_enabled || !status.data.shop_enabled : false
+
   const hint = role === 'SHOP_ADMIN' ? t('telegram.hint_admin') : t('telegram.hint_field')
 
   return (
@@ -78,6 +92,28 @@ export function TelegramLinkPanel() {
     >
       <div className="flex flex-col gap-3 px-5 pb-5 text-sm" data-testid="telegram-panel">
         {error && <Alert tone="error">{error}</Alert>}
+        {status.data && isAdmin && status.data.configured && (
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-3">
+            <div>
+              <p className="font-medium">{t('telegram.shop_switch')}</p>
+              <p className="text-xs text-muted">{t('telegram.shop_switch_hint')}</p>
+            </div>
+            <Switch
+              label={t('telegram.shop_switch')}
+              checked={status.data.shop_enabled}
+              disabled={toggleShop.isPending}
+              onChange={(enabled) => toggleShop.mutate(enabled)}
+            />
+          </div>
+        )}
+        {status.data && !status.data.bot_enabled && (
+          <Alert tone="warning">{t('telegram.platform_paused')}</Alert>
+        )}
+        {status.data && status.data.bot_enabled && !status.data.shop_enabled && (
+          <Alert tone="warning">
+            {isAdmin ? t('telegram.shop_paused_admin') : t('telegram.shop_paused')}
+          </Alert>
+        )}
         {status.isPending ? (
           <Skeleton className="h-16" />
         ) : status.isError ? (
@@ -132,7 +168,12 @@ export function TelegramLinkPanel() {
         ) : (
           <>
             <p className="text-muted">{hint}</p>
-            <Button className="self-start" loading={create.isPending} onClick={() => create.mutate()}>
+            <Button
+              className="self-start"
+              loading={create.isPending}
+              disabled={paused}
+              onClick={() => create.mutate()}
+            >
               {t('telegram.link')}
             </Button>
           </>

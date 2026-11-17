@@ -14,9 +14,12 @@ export const FAILURE_REASONS: readonly FailureReason[] = [
   'other',
 ]
 
+export type CourierRole = 'DRIVER' | 'AGENT' | 'SHOP_ADMIN'
+
 export interface Person {
   id: Uuid
   name: string
+  role: CourierRole
 }
 
 export interface Vehicle {
@@ -86,7 +89,9 @@ export interface Trip {
   number: number
   date: string
   status: TripStatus
-  vehicle: Vehicle
+  /** null = an agent or the shop admin delivers with their own transport. */
+  vehicle: Vehicle | null
+  /** The courier: a driver, an agent or the shop admin. */
   driver: Person
   planned_weight_kg: Quantity
   note: string
@@ -112,7 +117,7 @@ export interface TripDetail extends Trip {
 
 export interface TripInput {
   date: string
-  vehicle_id: Uuid
+  vehicle_id: Uuid | null
   driver_id: Uuid
   order_ids: Uuid[]
   note: string
@@ -189,4 +194,48 @@ export interface DriverStop {
 
 export interface DriverTripDetail extends DriverTrip {
   stops: DriverStop[]
+}
+
+// ---------------------------------------------------------------------------------------------- report
+
+export interface ReportCourier {
+  id: Uuid
+  name: string
+  role: CourierRole
+  trips: number
+  stops_delivered: number
+  stops_failed: number
+  delivered_total: Money
+  collected: Money
+  delivered_kg: Quantity
+}
+
+export interface ReportProduct {
+  courier_id: Uuid
+  product_id: Uuid
+  product_code: string
+  product_name: string
+  unit: Unit
+  quantity: Quantity
+  amount: Money
+  orders: number
+}
+
+export interface ReportDelivery {
+  id: Uuid
+  trip_number: number
+  order_id: Uuid
+  order_number: number
+  order_total: Money
+  customer_name: string
+  completed_at: IsoDateTime | null
+  collected_amount: Money
+}
+
+export interface DeliveryReport {
+  date_from: string
+  date_to: string
+  couriers: ReportCourier[]
+  products: ReportProduct[]
+  deliveries: ReportDelivery[]
 }

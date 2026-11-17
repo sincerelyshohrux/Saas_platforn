@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 
 import { BalanceBadge } from '@/features/customers/components/BalanceBadge'
 import { toApiError } from '@/shared/api/errors'
@@ -23,7 +23,7 @@ import { formatQuantity } from '@/shared/utils/quantity'
 import { arriveStop, deliverStop, failStop, setStopLocation, startTrip } from '../api'
 import { StopStatusBadge, TripStatusBadge } from '../components/StatusBadges'
 import { useDriverAction, useDriverTrip } from '../hooks'
-import { navigationLinks, STOP_COLOR } from '../navigation'
+import { courierBase, navigationLinks, STOP_COLOR } from '../navigation'
 import { FAILURE_REASONS, type DriverStop, type DriverTripDetail, type FailureReason } from '../types'
 import { GeoNote } from './DriverTripsPage'
 
@@ -52,6 +52,7 @@ function currentPosition(): Promise<{ latitude: string; longitude: string; accur
 
 export default function DriverTripPage() {
   const { tripId = '' } = useParams()
+  const base = courierBase(useLocation().pathname)
   const { t } = useTranslation()
   const query = useDriverTrip(tripId)
   const action = useDriverAction()
@@ -83,7 +84,7 @@ export default function DriverTripPage() {
   return (
     <div className="flex flex-col gap-4 pb-8">
       <div className="flex items-center justify-between gap-3">
-        <Link to="/driver" className="text-sm text-muted hover:text-fg">
+        <Link to={base.list} className="text-sm text-muted hover:text-fg">
           ← {t('driver.title')}
         </Link>
         <TripStatusBadge status={trip.status} />

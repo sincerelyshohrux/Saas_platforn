@@ -65,6 +65,12 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/features/admin/pages/ShopsPage')).default }),
           },
           {
+            path: 'shops/:shopId',
+            lazy: async () => ({
+              Component: (await import('@/features/admin/pages/ShopDetailPage')).default,
+            }),
+          },
+          {
             path: 'audit',
             lazy: async () => ({ Component: (await import('@/features/admin/pages/AuditLogPage')).default }),
           },
@@ -164,6 +170,19 @@ export const router = createBrowserRouter([
                 ),
               }
             },
+          },
+          {
+            // Agents and the shop admin as couriers: the driver's trip pages under the shop layout.
+            path: 'my-trips',
+            lazy: async () => ({
+              Component: (await import('@/features/delivery/pages/DriverTripsPage')).default,
+            }),
+          },
+          {
+            path: 'my-trips/:tripId',
+            lazy: async () => ({
+              Component: (await import('@/features/delivery/pages/DriverTripPage')).default,
+            }),
           },
           {
             path: 'agents',

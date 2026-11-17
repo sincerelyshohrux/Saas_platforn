@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useGeoStatus } from '@/features/agents/locationPing'
 import { Alert } from '@/shared/ui/Alert'
@@ -13,6 +13,7 @@ import { formatDateTime, todayInTashkent } from '@/shared/utils/date'
 
 import { TripStatusBadge } from '../components/StatusBadges'
 import { useDriverTrips } from '../hooks'
+import { courierBase } from '../navigation'
 
 export function GeoNote() {
   const { t } = useTranslation()
@@ -31,6 +32,7 @@ export function GeoNote() {
 /** Driver home: the trips of a day (today by default), big tappable cards. */
 export default function DriverTripsPage() {
   const { t } = useTranslation()
+  const base = courierBase(useLocation().pathname)
   const [date, setDate] = useState(todayInTashkent())
   const trips = useDriverTrips(date)
   const rows = trips.data ?? []
@@ -63,7 +65,7 @@ export default function DriverTripsPage() {
           {rows.map((trip) => (
             <li key={trip.id}>
               <Link
-                to={`/driver/trips/${trip.id}`}
+                to={base.trip(trip.id)}
                 className="card flex flex-col gap-2 p-4 active:scale-[0.99]"
                 data-testid="driver-trip"
               >
@@ -74,7 +76,13 @@ export default function DriverTripsPage() {
                   <TripStatusBadge status={trip.status} />
                 </span>
                 <span className="text-sm text-muted">
-                  {trip.vehicle_name} · <span className="font-mono">{trip.plate_number}</span>
+                  {trip.vehicle_name ? (
+                    <>
+                      {trip.vehicle_name} · <span className="font-mono">{trip.plate_number}</span>
+                    </>
+                  ) : (
+                    t('delivery.own_transport')
+                  )}
                 </span>
                 <span className="text-sm">
                   {t('driver.stops_done', { done: trip.stops_delivered, total: trip.stops_total })}

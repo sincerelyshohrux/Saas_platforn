@@ -90,7 +90,8 @@
     "driver_trips": "Reyslarim",
     "section_delivery": "Yetkazish",
     "payments": "To'lovlar",
-    "assistant": "AI yordamchi"
+    "assistant": "AI yordamchi",
+    "my_trips": "Yetkazishlarim"
   },
   "admin": {
     "home_title": "Xush kelibsiz, {{name}}",
@@ -311,7 +312,9 @@
     "payment_under_review": "Avvalgi chek hali tekshirilmoqda.",
     "payment_closed": "Bu hisob-faktura allaqachon yopilgan.",
     "payment_not_submitted": "Chek hali yuborilmagan yoki allaqachon ko'rib chiqilgan.",
-    "subscription_unlimited": "Do'koningiz cheksiz tarifda — to'lov kerak emas."
+    "subscription_unlimited": "Do'koningiz cheksiz tarifda — to'lov kerak emas.",
+    "bot_paused": "Telegram bot texnik ishlar sababli vaqtincha to'xtatilgan.",
+    "shop_bot_paused": "Do'kon Telegram botini vaqtincha o'chirgan."
   },
   "units": {
     "dona": "dona",
@@ -1079,7 +1082,30 @@
     "cash_handed": "Qabul qilingan summa",
     "cash_accept": "Qabul qilish",
     "cash_ok": "kassa topshirildi",
-    "cash_done": "Kassa qabul qilindi: {{handed}} (kutilgan {{expected}}, farq {{difference}})"
+    "cash_done": "Kassa qabul qilindi: {{handed}} (kutilgan {{expected}}, farq {{difference}})",
+    "courier": "Yetkazuvchi",
+    "courier_me": "Men o'zim (admin)",
+    "own_transport": "O'z transportida",
+    "tab_report": "Kim nimani yetkazdi",
+    "report_from": "Dan",
+    "report_to": "Gacha",
+    "report_hint": "Reys sanasi bo'yicha. Qatorni bossangiz — o'sha yetkazuvchining mahsulotlari va buyurtmalari.",
+    "report_empty": "Bu oraliqda reys yo'q",
+    "report_products": "{{name}} yetkazgan mahsulotlar",
+    "report_no_products": "Hali topshirilgan buyurtma yo'q",
+    "report_product": "Mahsulot",
+    "report_qty": "Miqdor",
+    "report_amount": "Summa",
+    "report_orders_one": "{{count}} ta buyurtma",
+    "report_orders_other": "{{count}} ta buyurtma",
+    "report_deliveries": "Topshirilgan buyurtmalar",
+    "report_cash": "naqd: {{amount}}",
+    "report_trips": "Reys",
+    "report_delivered": "Topshirildi",
+    "report_failed": "Topshirilmadi",
+    "report_value": "Yetkazilgan summa",
+    "report_collected": "Yig'ilgan pul",
+    "report_weight": "Og'irlik"
   },
   "driver": {
     "title": "Reyslarim",
@@ -1137,7 +1163,23 @@
     "share": "Telegramda yuborish",
     "share_text": "{{name}}, do'konimizdan Telegram orqali buyurtma bering:",
     "invite_expires": "Taklif {{time}} gacha amal qiladi",
-    "customer_unlink_text": "{{name}} Telegram orqali buyurtma bera olmaydi, toki yangi taklif olmaguncha."
+    "customer_unlink_text": "{{name}} Telegram orqali buyurtma bera olmaydi, toki yangi taklif olmaguncha.",
+    "shop_switch": "Do'kon uchun Telegram bot",
+    "shop_switch_hint": "O'chirsangiz: buyurtma xabarlari, mijozlar Mini App'i, takliflar va xodimlarni ulash faqat sizning do'koningizda to'xtaydi.",
+    "platform_paused": "Telegram bot platforma tomonidan vaqtincha to'xtatilgan (texnik ishlar).",
+    "shop_paused_admin": "Bot do'koningiz uchun o'chirilgan: mijozlar Mini App orqali buyurtma bera olmaydi va xabarlar kelmaydi.",
+    "shop_paused": "Do'kon administratori Telegram botni vaqtincha o'chirgan.",
+    "admin_title": "Telegram bot (butun platforma)",
+    "admin_subtitle": "Yangilanish yoki texnik ishlar paytida botni hamma uchun to'xtating",
+    "bot_running": "Ishlayapti",
+    "bot_stopped": "To'xtatilgan",
+    "admin_switch": "Bot yoqilgan",
+    "admin_switch_hint": "O'chirilsa, bot hech kimga xizmat qilmaydi: xabarlar yuborilmaydi, Mini App yopiladi, yozganlarga \"texnik ishlar\" deb javob beradi.",
+    "admin_stopped_note": "Bot hozir hamma uchun to'xtatilgan. Ishlar tugagach qayta yoqing.",
+    "paused_shops": "{{count}} ta do'kon botni o'zi uchun o'chirgan",
+    "admin_off_title": "Botni hamma uchun to'xtatish?",
+    "admin_off_confirm": "To'xtatish",
+    "admin_off_text": "Barcha do'konlar, xodimlar va mijozlar uchun bot ishlamay qoladi. Bu vaqtda kelgan xabarlar keyin yuborilmaydi."
   },
   "realtime": {
     "new_order": "Yangi buyurtma #{{number}}"
@@ -1268,5 +1310,36 @@
     "owes": "qarz",
     "advance": "avans",
     "settled": "hisob-kitob yopiq"
+  },
+  "shop_profile": {
+    "back": "Do'konlar ro'yxati",
+    "month": "Oy",
+    "plan_until": "Obuna: {{date}} gacha",
+    "unlimited": "Cheksiz obuna",
+    "bot_paused": "Telegram bot o'chirilgan",
+    "last_activity": "Oxirgi faollik: {{time}}",
+    "orders": "Buyurtmalar",
+    "orders_all_time": "Jami: {{count}}",
+    "average_order": "O'rtacha buyurtma",
+    "customers": "Faol mijozlar",
+    "customers_total": "Jami: {{count}}",
+    "debt": "Mijozlar qarzi",
+    "debtors": "{{count}} ta qarzdor",
+    "advance": "Avanslar",
+    "stock_value": "Ombor (tannarxda)",
+    "products": "{{count}} mahsulot · {{out}} tugagan",
+    "top_products": "Eng ko'p sotilgan mahsulotlar",
+    "top_customers": "Eng yirik mijozlar",
+    "customer_line": "{{count}} buyurtma · balans {{balance}}",
+    "recent_orders": "So'nggi buyurtmalar",
+    "no_orders": "Hali buyurtma yo'q",
+    "customer": "Mijoz",
+    "author": "Kim yaratdi",
+    "total": "Summa",
+    "when": "Vaqt",
+    "staff": "Xodimlar",
+    "blocked": "Bloklangan",
+    "last_login": "Oxirgi kirish: {{time}}",
+    "activity": "Barcha harakatlar"
   }
 }

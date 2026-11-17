@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from apps.core.models import TenantModel
+from apps.core.storage import get_private_storage
 from apps.core.units import Unit
 
 
@@ -75,7 +76,7 @@ class ImportStatus(models.TextChoices):
 class ImportJob(TenantModel):
     status = models.CharField(max_length=16, choices=ImportStatus.choices, default=ImportStatus.PENDING)
     original_name = models.CharField(max_length=255)
-    file = models.FileField(upload_to="imports/%Y/%m/")
+    file = models.FileField(upload_to="imports/%Y/%m/", storage=get_private_storage)
     total = models.PositiveIntegerField(default=0)
     created = models.PositiveIntegerField(default=0)
     updated = models.PositiveIntegerField(default=0)

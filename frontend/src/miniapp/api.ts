@@ -1,7 +1,8 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
 import type { IsoDateTime, Money, Paginated, Uuid } from '@/shared/api/types'
-import i18n from '@/shared/i18n'
+import i18n, { loadLanguage } from '@/shared/i18n'
+import { isLanguage } from '@/shared/i18n/language'
 import type { Unit } from '@/shared/utils/quantity'
 
 import { shopSlug, webApp } from './telegram'
@@ -119,12 +120,22 @@ const bare = axios.create({ baseURL: tmaApi.defaults.baseURL, timeout: 30_000 })
 
 export async function authenticate(): Promise<TmaSession> {
   const app = webApp()
-  const { data } = await bare.post<TmaSession & { access: string; refresh: string }>(
+  const { data } = await bare.post<TmaSession & { access: string; refresh: string; language: string | null }>(
     '/tma/auth/',
     { init_data: app?.initData ?? '', shop: shopSlug() },
     { headers: { 'Accept-Language': i18n.language } },
   )
   tokens = { access: data.access, refresh: data.refresh }
+  // A language picked in the bot (/lang) wins over the Telegram app language.
+  const language = data.language ?? undefined
+  if (isLanguage(language) && language !== i18n.language) {
+    await loadLanguage(language)
+      .then(() => i18n.changeLanguage(language))
+      .then(() => {
+        document.documentElement.lang = i18n.language
+      })
+      .catch(() => undefined)
+  }
   return { shop: data.shop, customer: data.customer }
 }
 

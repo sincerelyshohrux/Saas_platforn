@@ -3,6 +3,7 @@ import { api } from '@/shared/api/client'
 import type { Uuid } from '@/shared/api/types'
 
 import type {
+  DeliveryReport,
   DriverStop,
   DriverTrip,
   DriverTripDetail,
@@ -132,5 +133,14 @@ export async function setStopLocation(
   input: { latitude: string; longitude: string; accuracy: number },
 ): Promise<DriverStop> {
   const { data } = await api.post<DriverStop>(`/driver/stops/${id}/set-location/`, input)
+  return data
+}
+
+export async function getReport(params: {
+  date_from?: string
+  date_to?: string
+  courier?: Uuid
+}): Promise<DeliveryReport> {
+  const { data } = await api.get<DeliveryReport>('/delivery/report/', { params: cleanParams(params) })
   return data
 }

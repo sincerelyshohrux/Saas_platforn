@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatKg, loadPercent, navigationLinks } from './navigation'
+import { formatKg, loadPercent, navigationLinks, courierBase, vehicleLabel } from './navigation'
 
 describe('delivery helpers', () => {
   it('builds navigation deep links', () => {
@@ -17,5 +17,19 @@ describe('delivery helpers', () => {
     expect(loadPercent('450', '500')).toBe(90)
     expect(loadPercent('600', '500')).toBe(120)
     expect(loadPercent('10', null)).toBeNull()
+  })
+})
+
+describe('courier pages', () => {
+  it('keeps agents and the shop admin under /shop and drivers in their app', () => {
+    expect(courierBase('/shop/my-trips').trip('t1')).toBe('/shop/my-trips/t1')
+    expect(courierBase('/shop/my-trips/t1').list).toBe('/shop/my-trips')
+    expect(courierBase('/driver').trip('t1')).toBe('/driver/trips/t1')
+    expect(courierBase('/driver/trips/t1').list).toBe('/driver')
+  })
+
+  it('labels a trip without a vehicle as own transport', () => {
+    expect(vehicleLabel(null, 'Own')).toBe('Own')
+    expect(vehicleLabel({ name: 'Damas', plate_display: '01 A 123 BC' }, 'Own')).toBe('Damas · 01 A 123 BC')
   })
 })

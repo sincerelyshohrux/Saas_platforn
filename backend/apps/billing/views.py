@@ -1,4 +1,3 @@
-from django.core.files.storage import default_storage
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -11,6 +10,7 @@ from rest_framework.views import APIView
 from apps.core.errors import BusinessError
 from apps.core.pagination import StandardPagination
 from apps.core.permissions import IsShopAdmin, IsSuperAdmin
+from apps.core.storage import private_storage
 from apps.shops.models import PlatformPricing
 
 from . import services
@@ -26,14 +26,17 @@ from .serializers import (
 
 
 def _receipt_response(item: PaymentRequest) -> FileResponse:
-    if not item.receipt or not default_storage.exists(item.receipt):
+    if not item.receipt or not private_storage.exists(item.receipt):
         raise BusinessError("not_found", "Chek topilmadi.", status_code=404)
     extension = "pdf" if item.receipt_type == "application/pdf" else "webp"
     response = FileResponse(
-        default_storage.open(item.receipt, "rb"),
+        private_storage.open(item.receipt, "rb"),
         content_type=item.receipt_type,
         filename=f"{item.reference}.{extension}",
+        as_attachment=True,
     )
+    # A PDF is stored as uploaded: if a browser renders it anyway, give it no script/same-origin powers.
+    response["Content-Security-Policy"] = "sandbox; default-src 'none'"
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response

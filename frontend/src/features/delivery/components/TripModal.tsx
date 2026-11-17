@@ -15,7 +15,7 @@ import { compareMoney, formatMoney, parseMoneyInput } from '@/shared/utils/money
 import { formatPhone } from '@/shared/utils/phone'
 
 import { useCashHandover, useReorder, useTrip, useTripAction } from '../hooks'
-import { formatKg } from '../navigation'
+import { formatKg, vehicleLabel } from '../navigation'
 import type { TripDetail } from '../types'
 import { StopStatusBadge, TripStatusBadge } from './StatusBadges'
 
@@ -115,9 +115,7 @@ function TripView({
             {error && <Alert tone="error">{error}</Alert>}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-semibold">
-                  {trip.vehicle.name} · {trip.vehicle.plate_display}
-                </p>
+                <p className="font-semibold">{vehicleLabel(trip.vehicle, t('delivery.own_transport'))}</p>
                 <p className="text-xs text-faint">
                   {trip.driver.name} · {formatDate(trip.date)}
                   {trip.note && ` · ${trip.note}`}

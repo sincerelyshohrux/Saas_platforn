@@ -17,10 +17,20 @@ RUN pip install -r requirements/prod.txt
 
 COPY . .
 
-RUN useradd --create-home --uid 1000 app && chown -R app:app /app
+# media = public product images (shared read-only with the web server); private_media = receipts and
+# import files (this container only). Both are Docker volumes in production.
+RUN useradd --create-home --uid 1000 app \
+    && mkdir -p /app/media /app/private_media /app/staticfiles \
+    && chown -R app:app /app
 USER app
 
-ENV DJANGO_SETTINGS_MODULE=config.settings.prod
+ENV DJANGO_SETTINGS_MODULE=config.settings.prod \
+    MEDIA_ROOT=/app/media \
+    PRIVATE_MEDIA_ROOT=/app/private_media \
+    WEB_CONCURRENCY=3
 EXPOSE 8000
 
-CMD ["gunicorn", "config.asgi:application", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000", "-w", "4", "--timeout", "60"]
+# ASGI: HTTP and the dashboard WebSocket from one process group. Worker count: $WEB_CONCURRENCY.
+CMD ["gunicorn", "config.asgi:application", "-k", "uvicorn.workers.UvicornWorker", \
+     "-b", "0.0.0.0:8000", "--timeout", "60", "--graceful-timeout", "30", \
+     "--max-requests", "2000", "--max-requests-jitter", "200", "--access-logfile", "-"]
