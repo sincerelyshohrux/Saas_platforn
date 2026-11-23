@@ -22,6 +22,7 @@ import { CustomerOrders } from '@/features/orders/components/CustomerOrders'
 import { CustomerTelegramCard } from '@/features/telegram/components/CustomerTelegramCard'
 
 import { BalanceBadge } from '../components/BalanceBadge'
+import { DueDateBadge } from '../components/DueDateBadge'
 import { CustomerFormModal } from '../components/CustomerFormModal'
 import { DebtEntryModal, type DebtTarget } from '../components/DebtEntryModal'
 import { useCustomer, useCustomerSummary, useDebtEntries } from '../hooks'
@@ -203,9 +204,36 @@ export default function CustomerDetailPage() {
 
       {isAdmin && (
         <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <div className="card col-span-2 flex items-center justify-between gap-4 p-4 xl:col-span-1">
-            <BalanceBadge balance={balance} size="lg" />
-            <IconWallet className="text-faint" size={28} />
+          <div className="card col-span-2 flex flex-col gap-3 p-4 xl:col-span-1">
+            <div className="flex items-center justify-between gap-4">
+              <BalanceBadge balance={balance} size="lg" />
+              <IconWallet className="text-faint" size={28} />
+            </div>
+            {(data.credit_limit || (compareMoney(balance, '0') > 0 && data.debt_due_date)) && (
+              <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-3 text-sm">
+                {compareMoney(balance, '0') > 0 && (
+                  <div>
+                    <dt className="text-xs text-muted">{t('debts.due_date')}</dt>
+                    <dd>
+                      <DueDateBadge date={data.debt_due_date} />
+                    </dd>
+                  </div>
+                )}
+                {data.credit_limit && (
+                  <div>
+                    <dt className="text-xs text-muted">{t('customers.credit_limit')}</dt>
+                    <dd
+                      className={cn(
+                        'font-medium tabular-nums',
+                        compareMoney(balance, data.credit_limit) > 0 && 'text-red-600 dark:text-red-400',
+                      )}
+                    >
+                      {formatMoney(data.credit_limit)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
           </div>
           <StatCard
             label={t('customers.total_paid')}

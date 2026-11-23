@@ -15,6 +15,12 @@ export interface ShopSettings {
   latitude: string | null
   longitude: string | null
   plan_expires_at: IsoDateTime | null
+  /** Days a new debt has before it is due. */
+  debt_term_days: number
+  /** Telegram reminders to linked customers before and after the due date. */
+  debt_reminders_enabled: boolean
+  /** Evening summary to linked shop admins in Telegram. */
+  daily_report_enabled: boolean
 }
 
 export interface ShopSettingsInput {
@@ -23,6 +29,9 @@ export interface ShopSettingsInput {
   address?: string
   latitude?: string | null
   longitude?: string | null
+  debt_term_days?: number
+  debt_reminders_enabled?: boolean
+  daily_report_enabled?: boolean
 }
 
 export async function updateProfile(input: { full_name?: string; language?: Language }): Promise<AuthUser> {

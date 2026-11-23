@@ -75,7 +75,7 @@ export function useCustomerPins(enabled: boolean) {
 
 export function useDebtors(
   kind: 'debt' | 'advance',
-  params: { page: number; page_size: number; search?: string },
+  params: { page: number; page_size: number; search?: string; overdue?: 'true' },
 ) {
   return useQuery({
     queryKey: [...customerKeys.debts, kind, params],

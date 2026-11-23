@@ -13,14 +13,17 @@ import { formatDateTime } from '@/shared/utils/date'
 
 import {
   QUICK_INTENTS,
+  askFree,
   askQuick,
   assistantKeys,
   getAssistantState,
   lookupCustomer,
   type Answer,
+  type ChatTurn,
   type QuickIntent,
 } from '../api'
 import { AnswerBody } from '../components/AnswerCard'
+import { AssistantChat } from '../components/AssistantChat'
 
 interface Entry {
   id: number
@@ -112,15 +115,12 @@ export default function AssistantPage() {
         </form>
       </Panel>
 
-      <Panel title={t('assistant.free_title')}>
+      <Panel title={t('assistant.free_title')} subtitle={t('assistant.free_subtitle')}>
         <div className="flex flex-col gap-3 px-5 pb-5">
           {!state.isLoading && !configured && <Alert tone="info">{t('assistant.not_connected')}</Alert>}
-          <textarea
-            rows={2}
+          <AssistantChat
             disabled={!configured}
-            className="rounded-xl border border-line bg-field p-3 text-sm outline-none focus:border-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
-            placeholder={t('assistant.free_placeholder')}
-            data-testid="free-question"
+            ask={(question: string, history: ChatTurn[]) => askFree(question, history)}
           />
         </div>
       </Panel>

@@ -314,7 +314,9 @@
     "payment_not_submitted": "The receipt was not sent yet or is already reviewed.",
     "subscription_unlimited": "Your shop has an unlimited plan — no payment needed.",
     "bot_paused": "The Telegram bot is paused for maintenance.",
-    "shop_bot_paused": "The shop has paused its Telegram bot."
+    "shop_bot_paused": "The shop has paused its Telegram bot.",
+    "credit_limit_exceeded": "Credit limit exceeded: pay more or contact the shop.",
+    "assistant_unavailable": "The AI assistant couldn't answer right now. Please try again shortly."
   },
   "units": {
     "dona": "pcs",
@@ -535,7 +537,18 @@
     "shop_title": "Shop details",
     "shop_subtitle": "Phone, address and location on the map",
     "shop_name": "Shop name",
-    "shop_name_hint": "The name and slug are changed by the platform administrator."
+    "shop_name_hint": "The name and slug are changed by the platform administrator.",
+    "credit_title": "Credit",
+    "credit_subtitle": "Payment term and Telegram reminders to customers",
+    "credit_days": "Payment term (days)",
+    "credit_days_hint": "When a customer starts owing, the debt is due this many days later.",
+    "credit_days_invalid": "Enter a whole number from 1 to 365.",
+    "credit_reminders": "Remind in Telegram",
+    "credit_reminders_hint": "Customers linked to the bot get a message about their debt the day before, on the due date, and weekly while overdue.",
+    "daily_title": "End of day in Telegram",
+    "daily_label": "Send a summary every day at 20:00",
+    "daily_hint": "Goes to admins with Telegram linked: today's sales, overdue credit and credit due tomorrow, products that run out within 3 days. Nothing is sent on a day with nothing to report.",
+    "daily_no_telegram": "Link Telegram above to receive it."
   },
   "customers": {
     "title": "Customers",
@@ -604,7 +617,13 @@
     "balance_after": "After",
     "overpay_warning": "The payment exceeds the debt: {{amount}} becomes the customer's advance. Press again to confirm.",
     "confirm_advance": "Yes, save as advance",
-    "refund_max": "At most {{amount}} can be refunded"
+    "refund_max": "At most {{amount}} can be refunded",
+    "credit_limit": "Credit limit",
+    "credit_limit_hint": "Agents cannot place an order that takes the debt above it. 0 means cash only.",
+    "credit_limit_none": "No limit",
+    "debt_due_date": "Payment due date",
+    "debt_due_date_hint": "Set automatically when the debt appears; change it if needed.",
+    "limit_short": "Limit: {{amount}}"
   },
   "debts": {
     "title": "Debts",
@@ -615,7 +634,15 @@
     "never_paid": "Never paid",
     "customers_count": "{{count}} customers",
     "empty_debtors": "No debtors",
-    "empty_advances": "No customers with an advance"
+    "empty_advances": "No customers with an advance",
+    "tab_overdue": "Overdue",
+    "empty_overdue": "No overdue debts",
+    "kpi_overdue": "Overdue",
+    "due_date": "Due date",
+    "no_due_date": "No due date",
+    "overdue_days": "Overdue: {{count}} d",
+    "due_today": "Today",
+    "due_tomorrow": "Tomorrow"
   },
   "debt_kinds": {
     "SALE": "Sale",
@@ -866,7 +893,12 @@
     "browse_title": "Products",
     "browse_hint": "Tap to add one; tap again for +1.",
     "browse_all": "All",
-    "browse_empty": "No products in this category"
+    "browse_empty": "No products in this category",
+    "over_limit_admin": "The customer's credit limit ({{limit}}) will be exceeded. You will be asked to confirm.",
+    "over_limit_agent": "The customer's credit limit ({{limit}}) would be exceeded. Take a larger payment or contact the admin.",
+    "over_limit_title": "Credit limit exceeded",
+    "over_limit_confirm": "Save anyway",
+    "over_limit_text": "The limit is {{limit}}; after this order the debt will be {{balance}}. Continue?"
   },
   "analytics": {
     "title": "Analytics",
@@ -1145,6 +1177,7 @@
     "not_configured": "The Telegram bot is not set up yet. Contact the administrator.",
     "hint_admin": "You get a Telegram message for every new order.",
     "hint_field": "You can share your live location through the bot (Live Location).",
+    "hint_owner": "You get a Telegram message whenever a shop sends a payment receipt.",
     "linked_text": "Your account is linked to {{bot}}.",
     "link": "Link Telegram",
     "open_bot": "Open the bot",
@@ -1309,7 +1342,19 @@
     "no_customers": "No customer found",
     "owes": "owes",
     "advance": "advance",
-    "settled": "settled"
+    "settled": "settled",
+    "free_subtitle": "Ask in your own words. Answers come from your shop's real data.",
+    "ask": "Ask",
+    "thinking": "Thinking…",
+    "you": "You",
+    "ai": "AI assistant",
+    "new_chat": "New chat",
+    "free_hint": "Enter to send, Shift+Enter for a new line",
+    "examples": "For example:",
+    "ex1": "How is this month compared to last month?",
+    "ex2": "Who owes the most and how much?",
+    "ex3": "Which agent sold the most this month?",
+    "read_only": "The AI only reads data: orders, payments and stock are never changed."
   },
   "shop_profile": {
     "back": "All shops",
@@ -1341,5 +1386,18 @@
     "blocked": "Blocked",
     "last_login": "Last sign-in: {{time}}",
     "activity": "All activity"
+  },
+  "order_draft": {
+    "title": "Fill with AI",
+    "placeholder": "E.g. 10 bags of flour and 5 oil for Alijon, on credit",
+    "parse": "Read it",
+    "pick": "Which one? Pick:",
+    "not_found": "Not found in your shop, add it by hand",
+    "not_said": "Not said, pick below",
+    "bad_quantity": "Unclear quantity",
+    "payment_credit": "On credit (0)",
+    "payment_cash": "Paid in full",
+    "check_hint": "Check it: the order is only created with the Send button below.",
+    "apply": "Add to cart ({{count}})"
   }
 }

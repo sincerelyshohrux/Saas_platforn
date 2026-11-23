@@ -12,6 +12,8 @@ import { errorMessage } from '@/shared/i18n'
 import { Alert } from '@/shared/ui/Alert'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
+import { cn } from '@/shared/ui/cn'
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { Input } from '@/shared/ui/Input'
 import { PageHeader, Panel } from '@/shared/ui/PageHeader'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -28,6 +30,7 @@ import { formatQuantity, isPositiveQuantity, parseQuantityInput, type Unit } fro
 
 import { getReceipt } from '../api'
 import { CustomerPicker, type PickedCustomer } from '../components/CustomerPicker'
+import { OrderDraftBox, type AppliedDraft } from '../components/OrderDraftBox'
 import { ProductBrowser } from '../components/ProductBrowser'
 import { useCreateOrder, useEditOrder, useOrder, useOrderPreview } from '../hooks'
 import { queueDraft } from '../offlineSync'
@@ -88,6 +91,7 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
   const [formError, setFormError] = useState<string | null>(null)
   const [done, setDone] = useState<OrderDetail | null>(null)
   const [queued, setQueued] = useState<string | null>(null)
+  const [confirmOverLimit, setConfirmOverLimit] = useState(false)
   const [key, renewKey] = useIdempotencyKey()
   const create = useCreateOrder()
   const edit = useEditOrder()
@@ -118,6 +122,14 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
       addMoney(subtractMoney(order.customer_balance ?? order.new_balance, order.total), order.paid_amount)
     : (preview.data?.customer_balance ?? customer?.balance ?? null)
   const newBalance = baseBalance !== null && debt !== null ? addMoney(baseBalance, debt) : null
+  const creditLimit = preview.data?.customer_credit_limit ?? null
+  // Only a growing debt counts: paying down an old one is always allowed.
+  const overLimit =
+    creditLimit !== null &&
+    newBalance !== null &&
+    baseBalance !== null &&
+    compareMoney(newBalance, creditLimit) > 0 &&
+    compareMoney(newBalance, baseBalance) > 0
   const hasShortage = (preview.data?.lines ?? []).some((line) => isPositiveQuantity(line.shortage))
   const quantitiesValid = rows.length > 0 && validItems.length === rows.length
 
@@ -149,7 +161,36 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
     setPickerKey((value) => value + 1)
   }
 
-  async function submit() {
+  /** Put an AI-read sentence into the form; the agent still checks and sends it as usual. */
+  function applyDraft(draft: AppliedDraft) {
+    if (draft.customer) setCustomer(draft.customer)
+    const next = rows.map((row) => ({ ...row }))
+    for (const { product, quantity } of draft.items) {
+      const existing = next.find((row) => row.productId === product.id)
+      if (existing) {
+        existing.quantity = String((Number(existing.quantity) || 0) + Number(quantity))
+      } else {
+        next.push({
+          productId: product.id,
+          code: product.code,
+          name: product.name,
+          unit: product.unit as Unit,
+          price: product.price,
+          quantity,
+        })
+      }
+    }
+    setRows(next)
+    if (draft.payment === 'credit') setPaid('0')
+    else if (draft.payment === 'partial') setPaid(draft.paidAmount.replace(/\.00$/, ''))
+    else if (draft.payment === 'cash') {
+      const sum = next.reduce((total, row) => addMoney(total, multiplyMoney(row.price, row.quantity)), '0.00')
+      setPaid(sum.replace(/\.00$/, ''))
+    }
+    setErrors({})
+  }
+
+  async function submit(allowOverLimit = false) {
     const next: typeof errors = {}
     if (!customer) next.customer = t('orders.v_customer')
     if (!quantitiesValid) next.items = [t('orders.v_items')]
@@ -158,9 +199,19 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
       next.paid = t('orders.v_paid_max', { total: formatMoney(total) })
     setErrors(next)
     if (Object.keys(next).length > 0 || !customer || paidValue === null) return
+    if (overLimit && isAdmin && !allowOverLimit) {
+      setConfirmOverLimit(true)
+      return
+    }
+    setConfirmOverLimit(false)
     setFormError(null)
     try {
-      const input = { items: validItems, paid_amount: paidValue, comment: comment.trim() }
+      const input = {
+        items: validItems,
+        paid_amount: paidValue,
+        comment: comment.trim(),
+        ...(allowOverLimit ? { allow_over_limit: true } : {}),
+      }
       const result = order
         ? await edit.mutateAsync({ id: order.id, input })
         : await create.mutateAsync({ input: { ...input, customer_id: customer.id }, key })
@@ -169,6 +220,11 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
       else setDone(result)
     } catch (error) {
       const apiError = toApiError(error)
+      if (apiError.code === 'credit_limit_exceeded' && isAdmin && !allowOverLimit) {
+        // The preview was stale (e.g. a payment came in meanwhile): ask now.
+        setConfirmOverLimit(true)
+        return
+      }
       if (!order && !isAdmin && apiError.status === 0) {
         // No answer from the server: keep the order on this device with its Idempotency-Key.
         try {
@@ -262,6 +318,7 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-4">
+          {!order && <OrderDraftBox onApply={applyDraft} />}
           <section className="card flex flex-col gap-4 p-4 sm:p-5">
             <CustomerPicker
               selected={customer}
@@ -423,9 +480,29 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
                         : '—'}
                     </dd>
                   </div>
+                  {creditLimit !== null && (
+                    <div className="flex justify-between">
+                      <dt className="text-muted">{t('customers.credit_limit')}</dt>
+                      <dd
+                        className={cn(
+                          'tabular-nums',
+                          overLimit && 'font-semibold text-red-600 dark:text-red-400',
+                        )}
+                      >
+                        {formatMoney(creditLimit)}
+                      </dd>
+                    </div>
+                  )}
                 </>
               )}
             </dl>
+            {overLimit && creditLimit !== null && (
+              <Alert tone={isAdmin ? 'warning' : 'error'}>
+                {isAdmin
+                  ? t('orders.over_limit_admin', { limit: formatMoney(creditLimit) })
+                  : t('orders.over_limit_agent', { limit: formatMoney(creditLimit) })}
+              </Alert>
+            )}
             <Input
               label={t('orders.comment')}
               value={comment}
@@ -436,7 +513,7 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
             <Button
               onClick={() => void submit()}
               loading={pending}
-              disabled={hasShortage || rows.length === 0}
+              disabled={hasShortage || rows.length === 0 || (overLimit && !isAdmin)}
             >
               {order ? t('common.save') : t('orders.create')}
             </Button>
@@ -444,6 +521,19 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
           </div>
         </Panel>
       </div>
+      <ConfirmDialog
+        open={confirmOverLimit}
+        title={t('orders.over_limit_title')}
+        confirmLabel={t('orders.over_limit_confirm')}
+        pending={pending}
+        onConfirm={() => void submit(true)}
+        onClose={() => setConfirmOverLimit(false)}
+      >
+        {t('orders.over_limit_text', {
+          limit: formatMoney(creditLimit),
+          balance: formatMoney(newBalance),
+        })}
+      </ConfirmDialog>
     </div>
   )
 }

@@ -81,6 +81,8 @@ export interface OrderInput {
   items: ItemInput[]
   paid_amount: Money
   comment: string
+  /** Shop admin only: confirm an order that takes the customer over their credit limit. */
+  allow_over_limit?: boolean
 }
 
 export interface PreviewLine {
@@ -100,6 +102,8 @@ export interface OrderPreview {
   lines: PreviewLine[]
   total: Money
   customer_balance: Money | null
+  /** Highest debt allowed for the chosen customer (null = no limit). */
+  customer_credit_limit: Money | null
 }
 
 export interface ReturnPreview {

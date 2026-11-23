@@ -12,13 +12,24 @@ import { LocationPicker } from '@/shared/ui/LocationPicker'
 import { Modal } from '@/shared/ui/Modal'
 import { Select } from '@/shared/ui/Select'
 import type { LatLng } from '@/shared/utils/geo'
+import { compareMoney, formatMoney, parseMoneyInput } from '@/shared/utils/money'
 import { normalizePhone } from '@/shared/utils/phone'
 
 import { findCustomersByPhone } from '../api'
 import { useCreateCustomer, useUpdateCustomer } from '../hooks'
 import type { Customer, CustomerInput } from '../types'
 
-type Field = 'name' | 'phone' | 'address' | 'region' | 'telegram_username' | 'note' | 'latitude' | 'longitude'
+type Field =
+  | 'name'
+  | 'phone'
+  | 'address'
+  | 'region'
+  | 'telegram_username'
+  | 'note'
+  | 'latitude'
+  | 'longitude'
+  | 'credit_limit'
+  | 'debt_due_date'
 
 export function CustomerFormModal({
   open,
@@ -67,7 +78,11 @@ function CustomerForm({
     region: (customer?.region ?? '') as Region | '',
     telegram_username: customer?.telegram_username ?? '',
     note: customer?.note ?? '',
+    credit_limit: customer?.credit_limit ? formatMoney(customer.credit_limit, { currency: false }) : '',
+    debt_due_date: customer?.debt_due_date ?? '',
   })
+  // A due date only means something while the customer owes money.
+  const hasDebt = Boolean(customer?.balance && compareMoney(customer.balance, '0') > 0)
   const [location, setLocation] = useState<LatLng | null>(
     customer?.latitude && customer.longitude ? { lat: customer.latitude, lng: customer.longitude } : null,
   )
@@ -99,6 +114,8 @@ function CustomerForm({
     if (values.name.trim().length < 2) next.name = t('customers.v_name')
     const phone = values.phone.trim() ? normalizePhone(values.phone) : ''
     if (phone === null) next.phone = t('shops.v_phone')
+    const limit = values.credit_limit.trim() ? parseMoneyInput(values.credit_limit) : ''
+    if (limit === null) next.credit_limit = t('customers.v_amount')
     setErrors(next)
     if (Object.keys(next).length) return
     setFormError(null)
@@ -111,7 +128,13 @@ function CustomerForm({
       telegram_username: values.telegram_username.trim(),
       latitude: location?.lat ?? null,
       longitude: location?.lng ?? null,
-      ...(canEditPrivate ? { note: values.note.trim() } : {}),
+      ...(canEditPrivate
+        ? {
+            note: values.note.trim(),
+            credit_limit: limit || null,
+            ...(customer && hasDebt ? { debt_due_date: values.debt_due_date || null } : {}),
+          }
+        : {}),
     }
     try {
       const saved = customer
@@ -182,7 +205,12 @@ function CustomerForm({
                 {duplicates.map((other, index) => (
                   <span key={other.id}>
                     {index > 0 && ', '}
-                    <Link to={`/shop/customers/${other.id}`} className="underline" target="_blank" rel="noopener noreferrer">
+                    <Link
+                      to={`/shop/customers/${other.id}`}
+                      className="underline"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       {other.name}
                     </Link>
                   </span>
@@ -212,6 +240,29 @@ function CustomerForm({
           onChange={(event) => set('address', event.target.value)}
           error={errors.address}
         />
+        {canEditPrivate && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label={`${t('customers.credit_limit')} (${t('common.optional')})`}
+              hint={t('customers.credit_limit_hint')}
+              inputMode="decimal"
+              placeholder={t('customers.credit_limit_none')}
+              value={values.credit_limit}
+              onChange={(event) => set('credit_limit', event.target.value)}
+              error={errors.credit_limit}
+            />
+            {customer && hasDebt && (
+              <Input
+                type="date"
+                label={t('customers.debt_due_date')}
+                hint={t('customers.debt_due_date_hint')}
+                value={values.debt_due_date}
+                onChange={(event) => set('debt_due_date', event.target.value)}
+                error={errors.debt_due_date}
+              />
+            )}
+          </div>
+        )}
         {canEditPrivate && (
           <Input
             label={`${t('customers.note')} (${t('common.optional')})`}

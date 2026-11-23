@@ -19,6 +19,8 @@ import { Select } from '@/shared/ui/Select'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { normalizePhone } from '@/shared/utils/phone'
 
+import { CreditTermsPanel } from '../components/CreditTermsPanel'
+import { DailyReportPanel } from '../components/DailyReportPanel'
 import { SubscriptionPanel } from '../components/SubscriptionPanel'
 import { getShopSettings, updateProfile, updateShopSettings, type ShopSettings } from '../api'
 
@@ -213,7 +215,8 @@ export default function SettingsPage() {
   const { t } = useTranslation()
   const role = useAuthStore((state) => state.user?.role)
   const isShopAdmin = role === 'SHOP_ADMIN'
-  const canLinkTelegram = role === 'SHOP_ADMIN' || role === 'AGENT' || role === 'DRIVER'
+  const canLinkTelegram =
+    role === 'SUPER_ADMIN' || role === 'SHOP_ADMIN' || role === 'AGENT' || role === 'DRIVER'
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
@@ -225,6 +228,8 @@ export default function SettingsPage() {
       {role === 'SUPER_ADMIN' && <AdminBotPanel />}
       {isShopAdmin && <SubscriptionPanel />}
       {isShopAdmin && <ShopSection />}
+      {isShopAdmin && <DailyReportPanel />}
+      {isShopAdmin && <CreditTermsPanel />}
     </div>
   )
 }

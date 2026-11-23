@@ -4,6 +4,8 @@ export type Money = string
 export type Quantity = string
 /** ISO 8601 UTC timestamp. */
 export type IsoDateTime = string
+/** Calendar date in the shop's time zone, "YYYY-MM-DD". */
+export type IsoDate = string
 export type Uuid = string
 
 export type Role = 'SUPER_ADMIN' | 'SHOP_ADMIN' | 'AGENT' | 'DRIVER' | 'CUSTOMER'

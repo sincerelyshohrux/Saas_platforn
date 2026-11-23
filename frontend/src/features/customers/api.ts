@@ -58,7 +58,7 @@ export async function listCustomerPins(): Promise<CustomerPin[]> {
 
 export async function listDebtors(
   kind: 'debt' | 'advance',
-  params: { page: number; page_size: number; search?: string },
+  params: { page: number; page_size: number; search?: string; overdue?: 'true' },
 ): Promise<Paginated<Debtor>> {
   const url = kind === 'debt' ? '/debts/' : '/debts/advances/'
   const { data } = await api.get<Paginated<Debtor>>(url, { params: cleanParams(params) })

@@ -1,5 +1,5 @@
 import type { Region } from '@/features/admin/types'
-import type { IsoDateTime, Money, Uuid } from '@/shared/api/types'
+import type { IsoDate, IsoDateTime, Money, Uuid } from '@/shared/api/types'
 
 export interface Customer {
   id: Uuid
@@ -15,6 +15,10 @@ export interface Customer {
   telegram_linked: boolean
   /** Absent for agents. Signed: > 0 debt, < 0 advance. */
   balance?: Money
+  /** Absent for agents. Highest debt allowed; null = no limit. */
+  credit_limit?: Money | null
+  /** Absent for agents. When the current debt should be paid (YYYY-MM-DD). */
+  debt_due_date?: IsoDate | null
   last_order_at: IsoDateTime | null
   /** Absent for agents. */
   note?: string
@@ -48,6 +52,8 @@ export interface CustomerInput {
   telegram_username?: string
   note?: string
   is_active?: boolean
+  credit_limit?: string | null
+  debt_due_date?: IsoDate | null
 }
 
 export interface CustomerSummary {
@@ -83,6 +89,9 @@ export interface Debtor {
   phone: string
   region: Region | ''
   balance: Money
+  credit_limit: Money | null
+  debt_due_date: IsoDate | null
+  telegram_linked: boolean
   last_payment_at: IsoDateTime | null
   last_order_at: IsoDateTime | null
 }
@@ -92,6 +101,8 @@ export interface DebtStats {
   debtors_count: number
   total_advance: Money
   advances_count: number
+  overdue_debt: Money
+  overdue_count: number
 }
 
 export interface CustomerPin {

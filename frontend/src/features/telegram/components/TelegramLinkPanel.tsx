@@ -73,7 +73,12 @@ export function TelegramLinkPanel() {
   const isAdmin = role === 'SHOP_ADMIN'
   const paused = status.data ? !status.data.bot_enabled || !status.data.shop_enabled : false
 
-  const hint = role === 'SHOP_ADMIN' ? t('telegram.hint_admin') : t('telegram.hint_field')
+  const hint =
+    role === 'SUPER_ADMIN'
+      ? t('telegram.hint_owner')
+      : role === 'SHOP_ADMIN'
+        ? t('telegram.hint_admin')
+        : t('telegram.hint_field')
 
   return (
     <Panel

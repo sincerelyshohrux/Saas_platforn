@@ -25,6 +25,11 @@ export function todayInTashkent(): string {
   return dayjs().tz(APP_TZ).format('YYYY-MM-DD')
 }
 
+/** Days from today (Tashkent) to a "YYYY-MM-DD" date: negative = in the past. */
+export function daysUntil(date: string): number {
+  return dayjs(date).diff(dayjs(todayInTashkent()), 'day')
+}
+
 /** Current Tashkent month as "YYYY-MM". */
 export function currentMonth(): string {
   return dayjs().tz(APP_TZ).format('YYYY-MM')

@@ -85,6 +85,47 @@ export async function lookupCustomer(query: string): Promise<Answer> {
   return (await api.post<Answer>('/shop/assistant/customer/', { query })).data
 }
 
-export async function askFree(question: string): Promise<{ answer: string }> {
-  return (await api.post<{ answer: string }>('/shop/assistant/ask/', { question })).data
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+/** Turns sent as context with a follow-up question (the backend accepts at most 6). */
+export const CHAT_HISTORY = 6
+
+export async function askFree(question: string, history: ChatTurn[]): Promise<{ answer: string }> {
+  const body = { question, history: history.slice(-CHAT_HISTORY) }
+  return (await api.post<{ answer: string }>('/shop/assistant/ask/', body)).data
+}
+
+export interface DraftProduct {
+  id: Uuid
+  code: string
+  name: string
+  unit: string
+  price: Money
+  stock: string
+}
+
+export interface DraftCustomer {
+  id: Uuid
+  name: string
+  phone: string
+  balance: Money
+}
+
+export interface OrderDraft {
+  customer: { query: string; match: DraftCustomer | null; candidates: DraftCustomer[] }
+  items: { query: string; quantity: string | null; match: DraftProduct | null; candidates: DraftProduct[] }[]
+  payment: 'credit' | 'cash' | 'partial' | 'unknown'
+  paid_amount: Money
+}
+
+export async function getOrderDraftState(): Promise<{ configured: boolean }> {
+  return (await api.get<{ configured: boolean }>('/shop/assistant/order-draft/')).data
+}
+
+/** The sentence is only read and matched: nothing is created until the order form is sent. */
+export async function parseOrderDraft(text: string): Promise<OrderDraft> {
+  return (await api.post<OrderDraft>('/shop/assistant/order-draft/', { text })).data
 }

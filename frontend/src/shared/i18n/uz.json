@@ -314,7 +314,9 @@
     "payment_not_submitted": "Chek hali yuborilmagan yoki allaqachon ko'rib chiqilgan.",
     "subscription_unlimited": "Do'koningiz cheksiz tarifda — to'lov kerak emas.",
     "bot_paused": "Telegram bot texnik ishlar sababli vaqtincha to'xtatilgan.",
-    "shop_bot_paused": "Do'kon Telegram botini vaqtincha o'chirgan."
+    "shop_bot_paused": "Do'kon Telegram botini vaqtincha o'chirgan.",
+    "credit_limit_exceeded": "Nasiya limiti yetmaydi: to'lovni oshiring yoki do'kon bilan bog'laning.",
+    "assistant_unavailable": "AI yordamchi hozir javob bera olmadi. Birozdan keyin qayta urinib ko'ring."
   },
   "units": {
     "dona": "dona",
@@ -535,7 +537,18 @@
     "shop_title": "Do'kon ma'lumotlari",
     "shop_subtitle": "Telefon, manzil va xaritadagi joylashuv",
     "shop_name": "Do'kon nomi",
-    "shop_name_hint": "Nom va slugni platforma administratori o'zgartiradi."
+    "shop_name_hint": "Nom va slugni platforma administratori o'zgartiradi.",
+    "credit_title": "Nasiya",
+    "credit_subtitle": "To'lov muddati va mijozlarga Telegram eslatmalari",
+    "credit_days": "To'lov muddati (kun)",
+    "credit_days_hint": "Mijozda qarz paydo bo'lganda, shuncha kundan keyin to'lashi kerak.",
+    "credit_days_invalid": "1 dan 365 gacha butun son kiriting.",
+    "credit_reminders": "Telegram'da eslatish",
+    "credit_reminders_hint": "Botga ulangan mijozlarga muddatdan bir kun oldin, muddat kuni va kechiksa har hafta qarzi haqida xabar boradi.",
+    "daily_title": "Kun yakuni Telegram'da",
+    "daily_label": "Har kuni 20:00 da xulosa yuborish",
+    "daily_hint": "Telegram'i ulangan adminlarga keladi: bugungi savdo, muddati o'tgan va ertaga muddati keladigan nasiyalar, 3 kunda tugaydigan tovarlar. Hech narsa bo'lmagan kuni xabar kelmaydi.",
+    "daily_no_telegram": "Xabar olish uchun yuqorida Telegram'ni ulang."
   },
   "customers": {
     "title": "Mijozlar",
@@ -604,7 +617,13 @@
     "balance_after": "Keyin",
     "overpay_warning": "To'lov qarzdan ko'p: {{amount}} mijozning avansi bo'lib qoladi. Tasdiqlash uchun yana bosing.",
     "confirm_advance": "Ha, avans sifatida saqlash",
-    "refund_max": "Ko'pi bilan {{amount}} qaytarish mumkin"
+    "refund_max": "Ko'pi bilan {{amount}} qaytarish mumkin",
+    "credit_limit": "Nasiya limiti",
+    "credit_limit_hint": "Qarz bundan oshsa, agent buyurtma bera olmaydi. 0 — faqat naqd.",
+    "credit_limit_none": "Cheklanmagan",
+    "debt_due_date": "To'lov muddati",
+    "debt_due_date_hint": "Qarz paydo bo'lganda avtomatik qo'yiladi, kerak bo'lsa o'zgartiring.",
+    "limit_short": "Limit: {{amount}}"
   },
   "debts": {
     "title": "Qarzlar",
@@ -615,7 +634,15 @@
     "never_paid": "To'lov bo'lmagan",
     "customers_count": "{{count}} ta mijoz",
     "empty_debtors": "Qarzdor mijoz yo'q",
-    "empty_advances": "Avansdagi mijoz yo'q"
+    "empty_advances": "Avansdagi mijoz yo'q",
+    "tab_overdue": "Muddati o'tgan",
+    "empty_overdue": "Muddati o'tgan qarz yo'q",
+    "kpi_overdue": "Muddati o'tgan",
+    "due_date": "To'lov muddati",
+    "no_due_date": "Muddat yo'q",
+    "overdue_days": "{{count}} kun kechikdi",
+    "due_today": "Bugun",
+    "due_tomorrow": "Ertaga"
   },
   "debt_kinds": {
     "SALE": "Sotuv",
@@ -866,7 +893,12 @@
     "browse_title": "Mahsulotlar",
     "browse_hint": "Bosing — savatga 1 ta qo'shiladi, yana bossangiz +1.",
     "browse_all": "Hammasi",
-    "browse_empty": "Bu kategoriyada mahsulot yo'q"
+    "browse_empty": "Bu kategoriyada mahsulot yo'q",
+    "over_limit_admin": "Mijozning nasiya limiti ({{limit}}) oshadi. Saqlashda tasdiqlash so'raladi.",
+    "over_limit_agent": "Mijozning nasiya limiti ({{limit}}) oshib ketadi. To'lovni oshiring yoki admin bilan bog'laning.",
+    "over_limit_title": "Nasiya limiti oshadi",
+    "over_limit_confirm": "Baribir saqlash",
+    "over_limit_text": "Limit {{limit}}, buyurtmadan keyin qarz {{balance}} bo'ladi. Davom etasizmi?"
   },
   "analytics": {
     "title": "Analitika",
@@ -1145,6 +1177,7 @@
     "not_configured": "Telegram bot hali sozlanmagan. Administratorga murojaat qiling.",
     "hint_admin": "Har bir yangi buyurtma haqida Telegramda xabar keladi.",
     "hint_field": "Bot orqali jonli joylashuvingizni ulashishingiz mumkin (Live Location).",
+    "hint_owner": "Do'konlar to'lov chekini yuborganda Telegramda xabar keladi.",
     "linked_text": "Hisobingiz {{bot}} botiga ulangan.",
     "link": "Telegramni ulash",
     "open_bot": "Botni ochish",
@@ -1309,7 +1342,19 @@
     "no_customers": "Mijoz topilmadi",
     "owes": "qarz",
     "advance": "avans",
-    "settled": "hisob-kitob yopiq"
+    "settled": "hisob-kitob yopiq",
+    "free_subtitle": "O'z so'zingiz bilan so'rang. Javob do'koningizning haqiqiy ma'lumotlaridan olinadi.",
+    "ask": "So'rash",
+    "thinking": "O'ylayapti…",
+    "you": "Siz",
+    "ai": "AI yordamchi",
+    "new_chat": "Yangi suhbat",
+    "free_hint": "Enter — yuborish, Shift+Enter — yangi qator",
+    "examples": "Masalan:",
+    "ex1": "Bu oy o'tgan oyga nisbatan qanday?",
+    "ex2": "Kim eng ko'p qarz va qancha?",
+    "ex3": "Qaysi agent bu oy ko'p sotdi?",
+    "read_only": "AI faqat o'qiydi: buyurtma, to'lov yoki ombor o'zgarmaydi."
   },
   "shop_profile": {
     "back": "Do'konlar ro'yxati",
@@ -1341,5 +1386,18 @@
     "blocked": "Bloklangan",
     "last_login": "Oxirgi kirish: {{time}}",
     "activity": "Barcha harakatlar"
+  },
+  "order_draft": {
+    "title": "AI bilan to'ldirish",
+    "placeholder": "Masalan: Alijonga 10 qop un, 5 ta yog', nasiyaga",
+    "parse": "Tushunib olish",
+    "pick": "Qaysi biri? Tanlang:",
+    "not_found": "Do'koningizda topilmadi, qo'lda qo'shing",
+    "not_said": "Aytilmagan, pastda tanlang",
+    "bad_quantity": "Soni tushunarsiz",
+    "payment_credit": "Nasiyaga (0 so'm)",
+    "payment_cash": "To'liq naqd",
+    "check_hint": "Tekshirib oling: buyurtma faqat pastdagi \"Yuborish\" bilan yaratiladi.",
+    "apply": "Savatga qo'shish ({{count}})"
   }
 }
