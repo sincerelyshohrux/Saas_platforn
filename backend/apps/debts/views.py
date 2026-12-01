@@ -1,3 +1,4 @@
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import generics, serializers, status
 from rest_framework.response import Response
@@ -22,7 +23,9 @@ EntryResponse = inline_serializer(
 
 
 class DebtorsView(generics.ListAPIView):
-    """Customers who owe money, largest debt first, with the last payment date."""
+    """Customers who owe money, largest debt first, with the last payment date.
+
+    `?overdue=true`: only debts past their due date, the most overdue first."""
 
     permission_classes = [IsShopAdmin]
     serializer_class = DebtorSerializer
@@ -30,11 +33,10 @@ class DebtorsView(generics.ListAPIView):
     search_fields = ["name", "phone"]
 
     def get_queryset(self):
-        return (
-            services.debtor_queryset(self.request.user.shop_id)
-            .filter(balance__gt=0)
-            .order_by("-balance", "name")
-        )
+        queryset = services.debtor_queryset(self.request.user.shop_id).filter(balance__gt=0)
+        if self.request.query_params.get("overdue") == "true":
+            return queryset.filter(debt_due_date__lt=timezone.localdate()).order_by("debt_due_date", "name")
+        return queryset.order_by("-balance", "name")
 
 
 class AdvancesView(DebtorsView):

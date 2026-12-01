@@ -24,6 +24,8 @@ api_v1 = [
     path("", include("apps.telegram_bot.urls")),
     path("", include("apps.billing.urls")),
     path("", include("apps.assistant.urls")),
+    path("", include("apps.leads.urls")),
+    path("", include("apps.instagram.urls")),
 ]
 
 urlpatterns = [

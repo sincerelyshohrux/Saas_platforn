@@ -46,9 +46,11 @@ export function AnonymousOnly({ children }: { children: ReactNode }) {
   return children
 }
 
-export function RootRedirect() {
+/** "/": signed-in users go to their home page; visitors see `anonymous` (the landing page) or /login. */
+export function RootRedirect({ anonymous }: { anonymous?: ReactNode }) {
   const status = useAuthStore((state) => state.status)
   const user = useAuthStore((state) => state.user)
   if (status === 'loading') return <FullPageSpinner />
-  return <Navigate to={user ? homePathFor(user.role) : '/login'} replace />
+  if (user) return <Navigate to={homePathFor(user.role)} replace />
+  return anonymous ?? <Navigate to="/login" replace />
 }

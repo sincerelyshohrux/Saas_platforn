@@ -1,5 +1,176 @@
 # Changelog
 
+## Code review tuzatishlari va Sentry (2026-12-01)
+
+- **Xavfsizlik.**
+  - Web `/auth/refresh/` endi mobil refresh tokenni qabul qilmaydi. Oldin "Faol qurilmalar"dan chiqarib yuborilgan telefon tokeni web sessiyaga aylanishi mumkin edi.
+  - AI order draft agentga mijoz balansini qaytarmaydi (faqat do'kon admini ko'radi).
+- **Qarz muddati.** Buyurtma tahrirlanganda mijoz hali qarzdor bo'lsa, eski to'lov muddati saqlanadi (oldin yangidan hisoblanib, muddati o'tgan qarz "o'tmagan" bo'lib qolardi).
+- **Mayda tuzatishlar.** AI NaN qaytarsa 500 xato bo'lmaydi. Instagram post qulfi faqat o'z egasi tomonidan bo'shatiladi.
+- **Sentry** (`backend/config/sentry.py`): `SENTRY_DSN` berilsa, backend va Celery xatolari yuboriladi; shaxsiy ma'lumotsiz, faqat xatolar. Yangi paket: `sentry-sdk==2.77.0`.
+- **Deploy.**
+  - `.env.prod`: `PUBLIC_SITE_URL` (o'z domeningiz), `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`.
+  - `./deploy/karvon.sh check` bo'sh `PUBLIC_SITE_URL` va `SENTRY_DSN` haqida ogohlantiradi.
+  - Yangi `./deploy/karvon.sh reload-web`: o'zgargan `deploy/Caddyfile`ni qo'llaydi. **Bu yangilanishda Caddyfile o'zgargan, shuning uchun `update`dan keyin uni bajaring.**
+  - Yangi migratsiyalar `update` paytida o'zi ishlaydi: accounts 0005, customers 0004, shops 0006–0007, leads, instagram 0001–0002.
+
+## Kontent fabrikasi va rejalashtirilgan Instagram postlar (2026-11-26)
+
+- **Yangi `pop` uslubi (standart).** Har sahna o'z yorqin rangida, sahnalar doira bilan almashadi. Katta qalin sarlavhalar sakrab chiqadi, subtitr so'zma-so'z (aytilayotgan so'z ajralib turadi). 4 ta palitra bor (har biri bitta rang oilasi): `royal` (ko'k va oltin), `noir` (qora va qizil), `emerald` (yashil va yalpiz), `cream` (krem va to'q sariq). Palitra yozilmasa, post raqamiga qarab navbat bilan almashadi, shuning uchun har kuni boshqa rang. Eski to'q uslub `style = "classic"` bilan qoladi.
+
+- **Kontent fabrikasi (`marketing/factory`).** Bitta TOML ssenariy faylidan tayyor Reels yasaladi: video (ovoz, subtitr, animatsiya), muqova, post matni va `post.json`. Qo'llanma: [marketing/factory/README.md](../marketing/factory/README.md).
+  - Ovoz har sahna uchun alohida yoziladi, shuning uchun sahna vaqti ovozga aniq mos keladi.
+  - Ovozli postlarda `ai_generated: true` belgisi avtomatik qo'yiladi.
+- **Super admin → Postlar (`/admin/posts`).**
+  - Reels yuklanadi: `post.json` dan matn o'zi to'ladi.
+  - Post avval qoralama bo'ladi, keyin aniq tasdiqlanadi.
+  - Tasdiqlangan post belgilangan vaqtda @karvon_tech'ga o'zi joylanadi.
+- **Qoidalar.**
+  - Kuniga 1 ta post. Vaqt kamida 5 daqiqa keyin bo'lishi kerak (formada 10).
+  - Tasdiqlash uchun Instagram ulangan va `PUBLIC_SITE_URL` sozlangan bo'lishi kerak.
+  - AI belgisi (`is_ai_generated`) Instagram'ga uzatiladi.
+- **API.**
+  - `GET/POST /api/v1/admin/instagram/posts/` — ro'yxat va yangi post (multipart).
+  - `PATCH/DELETE /api/v1/admin/instagram/posts/<id>/` — faqat qoralamani tahrirlash yoki o'chirish.
+  - `POST .../approve/`, `POST .../cancel/` — tasdiqlash va bekor qilish.
+  - `GET /api/v1/admin/instagram/status/` — Instagram ulanganmi va yuklash chegarasi.
+  - `GET /api/v1/instagram/media/<token>/` — Meta uchun 6 soatlik imzoli havola. Fayllar yopiq papkada qoladi.
+  - Har bir amal audit jurnaliga yoziladi.
+- **Celery beat:** har 2 daqiqada `publish_posts` ishlaydi:
+  - Reels konteyneri yaratiladi;
+  - Meta tayyorlagach, post joylanadi;
+  - 1 soatda tayyor bo'lmasa, post "Xato" holatiga o'tadi.
+
+  Natija egaga Telegram orqali boradi (uz/ru/en).
+- **Caddy.** Post yuklash manzili uchun so'rov hajmi chegarasi 105 MB (qolgan API uchun 12 MB).
+- **Yangi sozlama:** `INSTAGRAM_VIDEO_MAX_BYTES` (standart 100 MB).
+- **Migratsiya:** `instagram 0002`.
+
+## Instagram: kalit so'zli izoh → lid va Direct, haftalik hisobot (2026-11-26)
+
+- **Yangi ilova `apps.instagram`.** Meta'ning rasmiy API'si orqali ishlaydi (Instagram API with Instagram Login). Sozlash qo'llanmasi: [INSTAGRAM.md](INSTAGRAM.md).
+- **Webhook `GET/POST /api/v1/instagram/webhook/`.**
+  - Meta obuna tekshiruvidan o'tadi. POST so'rovlari `X-Hub-Signature-256` imzosi bilan tasdiqlanadi.
+  - Faqat o'z hisobimizning `comments` o'zgarishlari qabul qilinadi. Ish Celery'ga beriladi, Meta javobni darhol oladi.
+- **Kalit so'zli izoh** (`INSTAGRAM_KEYWORDS`, standart: `BOT,CRM,NASIYA,KARVON,SAYT`):
+  - Instagram manbali lid ochiladi va egaga Telegram xabari boradi;
+  - bitta Direct xabar ketadi (ariza formasi havolasi bilan);
+  - izoh ostiga qisqa javob yoziladi.
+- **Takror va xatolar.**
+  - Bir xil izoh ikki marta qayta ishlanmaydi.
+  - Bir odamga bir haftada faqat bitta javob beriladi.
+  - API xatosi izoh yozuvida saqlanadi, lid esa o'chmaydi.
+- **Lid modeli.** `Lead.instagram_username` qo'shildi. Telefon Instagram lidlari uchun bo'sh bo'lishi mumkin; sayt formasida telefon avvalgidek majburiy.
+- **Admin.** "Arizalar"da telefon o'rniga @username va "Instagram'da ochish" tugmasi chiqadi. Qidiruv @username bo'yicha ham ishlaydi.
+- **Celery beat.**
+  - Dushanba 09:00 — `weekly_report`: arizalar, mijozga aylanganlar, obunachilar o'sishi va kalit so'zli izohlar Telegram orqali yuboriladi.
+  - Yakshanba 04:00 — `refresh_token`: 60 kunlik token yangilanadi.
+- **Yangi sozlamalar:** `INSTAGRAM_ACCOUNT_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_VERIFY_TOKEN`, `INSTAGRAM_API_VERSION`, `INSTAGRAM_KEYWORDS`, `PUBLIC_SITE_URL`. Hammasi bo'sh bo'lsa, avtomatika o'chiq.
+- **Migratsiyalar:** `leads 0002`, `instagram 0001`.
+
+## Sayt, sinov arizasi va lidlar qutisi (2026-11-26)
+
+- **Sayt (`/`).** Tizimga kirmagan mehmon endi login sahifasi o'rniga Karvon sahifasini ko'radi: nima qilishi, 3 qadam va "30 kun bepul" ariza formasi. Kirgan foydalanuvchi avvalgidek o'z bosh sahifasiga o'tadi.
+- **Ariza formasi.** Maydonlar: ism, telefon, biznes turi (savdo, kafe, salon, klinika, boshqa), nom va izoh. Manba URL'dan olinadi: `?src=instagram`, `?src=tg` yoki `utm_source`, qolgan hollarda "sayt".
+- **Ochiq API `POST /api/v1/leads/`.**
+  - Login kerak emas. Telefon E.164 ko'rinishiga keltiriladi.
+  - Bir IP'dan soatiga 10 ta ariza qabul qilinadi (`THROTTLE_LEAD_IP`).
+  - Botlar uchun yashirin `website` maydoni bor: to'ldirilgan ariza jimgina tashlab yuboriladi.
+  - Bir xil raqamdan 7 kun ichida kelgan qayta ariza yangi lid ochmaydi, mavjud ochiq lidni yangilaydi.
+  - Javob doim `{"ok": true}`: raqam bazada bor-yo'qligi oshkor bo'lmaydi.
+- **Telegram xabari.** Yangi ariza Telegram'i ulangan har bir super adminga boradi: ism, telefon, biznes, manba va izoh, egasining tilida (uz/ru/en). Bot to'xtatilgan bo'lsa xabar ketmaydi, lekin ariza saqlanadi.
+- **Super admin → Arizalar (`/admin/leads`).**
+  - Holat bo'yicha tablar: yangi, gaplashildi, mijoz bo'ldi, rad etildi, hammasi. Har tabda son ko'rinadi.
+  - Ism, nom yoki telefon bo'yicha qidiruv.
+  - "Qo'ng'iroq qilish" tugmasi, holat va shaxsiy eslatma.
+  - Menyuda yangi arizalar soni chiqadi.
+  - Holat o'zgarishi audit jurnaliga yoziladi. Birinchi aloqa vaqti va kim ishlagani saqlanadi.
+- **Migratsiya:** `leads 0001`.
+
+## AI yordamchi: erkin savollar (2026-11-23)
+
+- `assistant.providers`: ikki provayder. `ollama` — lokal model, kalitsiz va bepul (`ASSISTANT_OLLAMA_URL`, `ASSISTANT_OLLAMA_MODEL`, standart `qwen3:14b`). `anthropic` — Claude (`ASSISTANT_API_KEY`, `ASSISTANT_MODEL`, standart `claude-opus-5-5`, `ASSISTANT_EFFORT`), rad etilganda server tomonidagi zaxira model bilan. Provayder bitta sozlama bilan almashtiriladi.
+- Model faqat mavjud 7 ta o'qish vositasidan foydalanadi. Do'kon ID har doim tizimga kirgan foydalanuvchidan olinadi. Ko'pi bilan 5 marta vosita chaqiradi. Vosita xatosi butun javobni buzmaydi. Javob foydalanuvchi tilida (uz/ru/en) qaytadi.
+- `/shop/assistant/ask/` endi `history` maydonini qabul qiladi: oxirgi 6 ta savol-javob. Shu bilan "Uning telefoni?" kabi davomli savollar ishlaydi. Model ishlamasa, 503 `assistant_unavailable` qaytadi.
+- Web: "Erkin savol" bo'limi endi chat. Unda misol savollar, "O'ylayapti…" holati, Enter bilan yuborish va "Yangi suhbat" tugmasi bor. Xato bo'lsa, savol qutiga qaytadi.
+- `anthropic` paketi o'rnatilmagan: Claude'ga o'tishda o'rnatiladi va kalit qo'yiladi.
+- Buyurtma gapdan: `/shop/assistant/order-draft/` (agent va do'kon admini). Model gapni faqat mijoz, tovar va soni, to'lov turiga ajratadi (JSON sxema bo'yicha). Ularni do'konning mijoz va tovarlariga moslash bazada bajariladi: aniq moslik, nom boshlanishi, so'z boshlanishi, kod va telefon bo'yicha. Bir nechta mos kelsa, taxmin qilinmaydi, nomzodlar qaytadi. Hech narsa yozilmaydi.
+- Yangi buyurtma sahifasida "AI bilan to'ldirish" bo'limi: gap yoziladi, natija tekshiriladi, kerak bo'lsa nomzod tanlanadi, so'ng "Savatga qo'shish" bosiladi. Mijoz, savat va to'langan summa formaga tushadi. Buyurtma odatdagidek "Yuborish" tugmasi bilan yaratiladi. AI ulanmagan bo'lsa, bu bo'lim ko'rinmaydi.
+- Testlarda AI har doim o'chiq (`config/settings/test.py`), ishlab chiquvchining `.env` fayli ta'sir qilmaydi.
+
+## Kun yakuni Telegram'da (2026-11-23)
+
+- Har kuni 20:00 da (Toshkent vaqti, `telegram-daily-reports`) Telegram'i ulangan do'kon adminlariga qisqa xulosa boradi. Unda:
+  - bugungi buyurtmalar, summa, to'langan va nasiyaga qolgan qism;
+  - qarzdan olingan to'lovlar;
+  - muddati o'tgan nasiya: soni, summasi va eng katta 3 ta qarzdor, necha kun kechikkani bilan;
+  - ertaga to'lov kuni keladigan mijozlar;
+  - oxirgi 14 kunlik sotuv tezligi bo'yicha 3 kunda tugaydigan yoki allaqachon tugagan, lekin so'ralayotgan tovarlar.
+- AI ishlatilmaydi, hammasi bazadagi raqamlardan olinadi. Xulosa do'kon uchun kuniga bir marta yuboriladi. Bo'sh kunda xabar yuborilmaydi. Admin xabarni o'z tilida oladi (uz/ru/en).
+- `Shop.daily_report_enabled` (standart holatda yoqiq; migratsiya `shops 0007`). Sozlamalardagi "Kun yakuni Telegram'da" tugmasi bosilishi bilanoq saqlanadi. Telegram ulanmagan bo'lsa, ulash haqida eslatma chiqadi.
+
+## Sinov 30 kun va chek haqida egaga xabar (2026-11-18)
+
+- `SHOP_TRIAL_DAYS` 14 dan 30 ga: yangi do'kon bir oy bepul ishlaydi. Mavjud do'konlarning muddati o'zgarmaydi.
+- Do'kon admini to'lov chekini yuborganda Telegram'i ulangan har bir super adminga xabar boradi: do'kon nomi, muddat (oy), summa va `KRV-…` raqami.
+- Super admin ham Sozlamalar → Telegram orqali botga ulana oladi (`/telegram/link/`). Ulanish matni `owner_linked`, do'kon tekshiruvlari super admin uchun o'tkazib yuboriladi.
+
+## Nasiya limiti, to'lov muddati va Telegram eslatmalari (2026-11-18)
+
+- **Nasiya limiti** (`Customer.credit_limit`, NULL = cheksiz, 0 = faqat naqd):
+  - qarzni limitdan oshiradigan buyurtma rad etiladi (409 `credit_limit_exceeded`): yaratish, tahrirlash va Mini App;
+  - faqat qarzni oshiradigan buyurtma tekshiriladi, to'langan buyurtma doim o'tadi;
+  - do'kon admini `allow_over_limit: true` bilan tasdiqlab o'tkazishi mumkin, agent va mijoz esa yo'q;
+  - `orders/preview/` endi `customer_credit_limit` qaytaradi. Web formada ogohlantirish chiqadi, agentda tugma bloklanadi, adminda tasdiqlash oynasi ochiladi.
+- **To'lov muddati** (`Customer.debt_due_date`):
+  - balans 0 dan qarzga o'tganda avtomatik qo'yiladi: bugun + `Shop.debt_term_days` (standart 14);
+  - qarz to'liq yopilganda tozalanadi; qarz oshsa yoki qisman to'lansa o'zgarmaydi;
+  - admin mijoz formasida o'zgartira oladi.
+- **Qarzdorlar:** "Muddati o'tgan" tab (`/debts/?overdue=true`), muddat ustuni, limit belgisi; statistikada `overdue_debt` va `overdue_count`.
+- **Telegram eslatmalari** (`debt_reminders`, har kuni 10:00):
+  - botga ulangan mijozga muddatdan bir kun oldin, muddat kuni va kechiksa har 7 kunda (63 kungacha) qarz summasi va sana yuboriladi;
+  - kuniga bittadan ortiq yuborilmaydi;
+  - Sozlamalar → Nasiya'da yoqiladi (`debt_reminders_enabled`, standart o'chiq); do'kon boti, platforma boti yoki obuna o'chiq bo'lsa yuborilmaydi;
+  - matnlar uz/ru/en.
+- Migratsiyalar: `customers 0004`, `shops 0006`.
+- Tezlik tekshiruvi: N+1 yo'q, katta do'konda (3000 mijoz, 20 000 buyurtma) barcha ekranlar 2–45 ms.
+- 823 backend test (22 tasi yangi, `apps/debts/tests/test_credit_terms.py`), 179 frontend test.
+
+## Mobil ilova: platformalar va agent ekranlari (2026-11-18)
+
+- `mobile/` loyihasiga Android/iOS papkalari qo'shildi; bundle ID `uz.karvon.app`.
+- Platforma xavfsizligi:
+  - Android: zaxira o'chiq, release'da faqat HTTPS, minify va shrink;
+  - iOS: ATS yoqiq (faqat lokal dev istisnosi).
+- Agent ekranlari:
+  - mijozlar va yangi mijoz;
+  - katalog;
+  - savat: server narx va bonusni tekshiradi;
+  - buyurtma berish (idempotent);
+  - buyurtmalarim.
+- Tuzatish: Flutter 3.47+ da Material lokalizatsiyasi `material_ui` delegatlaridan olinadi; eski delegatlar bilan AppBar va TextField xato berardi.
+- Backend:
+  - web va ilova bitta login va parol bilan ishlashi testlar bilan tekshiriladi (`TestSamePasswordAsWeb`);
+  - super admin ilovaga kirolmaydi.
+## Mobile app phase 0: device-bound sessions and the Flutter skeleton (2026-11-18)
+
+Backend
+- Mobile sessions (`apps.accounts.mobile`, migration `accounts 0005`):
+  - `POST /auth/mobile/login/` returns `{access, refresh, user}` in JSON and registers a `MobileDevice` (per-install UUID, name, platform, app version). Only shop admins, agents and drivers may sign in (403 `mobile_role_not_allowed` for others). It uses the web login's lockout and slowdown rules.
+  - `POST /auth/mobile/refresh/` rotates the pair. Presenting an already-rotated refresh token revokes that device (audit `auth.mobile_refresh_reuse`).
+  - A device idle for 14 days must sign in again; an active one stays signed in (30-day refresh tokens).
+  - `POST /auth/mobile/logout/` ends this device only.
+- Every mobile token carries the device id and generation. REST and the shop WebSocket reject it as soon as the device logs out, is revoked, signs in again or is caught replaying. Password change, reset and blocking still end every session.
+- `GET /auth/devices/` lists the user's own active devices (marks the current one); `DELETE /auth/devices/<id>/` signs one out remotely.
+- `GET /app/version/` (public) returns `min_supported`, `latest` and store links (`MOBILE_*` settings) for forced updates.
+- 796 backend tests (21 new in `apps/accounts/tests/test_mobile_auth.py`).
+
+Mobile (`mobile/`, see `mobile/README.md`)
+- Flutter skeleton: flavors via `--dart-define-from-file` (HTTPS enforced outside dev), Riverpod DI, go_router with role-based redirects, dio with auth (single-flight refresh, one replay) and `Idempotency-Key` interceptors, a sealed `Failure` model, Keychain/Keystore token storage, uz/ru/en localization.
+- Screens: login, forced password change, update required, agent home (tiles for phase 1), "coming soon" for drivers and owners, settings with sign-out.
+- Unit tests for the auth repository, interceptors, error mapping, routing policy, versions and env parsing.
+- CI: a `mobile` job (format, analyze, test).
+
 ## Security hardening and production deployment kit (2026-11-17)
 
 Security (fixes from `docs/SECURITY_AUDIT.md`)

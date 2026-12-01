@@ -13,12 +13,15 @@ class OrderCreateSerializer(serializers.Serializer):
     items = ItemInputSerializer(many=True, min_length=1, max_length=200)
     paid_amount = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, default=0)
     comment = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    # Shop admin only: confirm an order that takes the customer over their credit limit.
+    allow_over_limit = serializers.BooleanField(required=False, default=False)
 
 
 class OrderEditSerializer(serializers.Serializer):
     items = ItemInputSerializer(many=True, min_length=1, max_length=200, required=False)
     paid_amount = serializers.DecimalField(max_digits=14, decimal_places=2, required=False)
     comment = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    allow_over_limit = serializers.BooleanField(required=False, default=False)
 
 
 class PreviewInputSerializer(serializers.Serializer):
@@ -43,6 +46,7 @@ class PreviewSerializer(serializers.Serializer):
     lines = PreviewLineSerializer(many=True)
     total = serializers.DecimalField(max_digits=14, decimal_places=2)
     customer_balance = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    customer_credit_limit = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
 
 
 class StatusSerializer(serializers.Serializer):

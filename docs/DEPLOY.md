@@ -146,6 +146,20 @@ cd /opt/karvon && ./deploy/karvon.sh update
 
 Bu buyruq `git pull` qiladi, image'larni qayta yig'adi, migratsiyalarni ishga tushiradi va konteynerlarni almashtiradi. Agar CHANGELOG'da "re-run `telegram_bot set-webhook`" deb yozilgan bo'lsa, `./deploy/karvon.sh webhook` buyrug'ini ham bajaring.
 
+`deploy/Caddyfile` o'zgargan bo'lsa (CHANGELOG'da yoziladi), Caddy yangi faylni o'qishi uchun:
+
+```bash
+./deploy/karvon.sh reload-web
+```
+
+## 7a. Xatolarni kuzatish (Sentry)
+
+1. sentry.io'da bepul hisob oching va **Django** turidagi loyiha yarating.
+2. Loyiha sozlamalaridagi **DSN**ni serverdagi `.env.prod` faylidagi `SENTRY_DSN=` ga yozing.
+3. `./deploy/karvon.sh update` (yoki faqat `up`) qiling.
+
+Shundan keyin backend va Celery'dagi har bir xato emailingizga keladi. Shaxsiy ma'lumot yuborilmaydi: IP, cookie va parollar Sentry'ga tushmaydi (`backend/config/sentry.py`). `SENTRY_DSN` bo'sh bo'lsa, hech narsa yuborilmaydi.
+
 ## 8. Kundalik ishlar
 
 | Vazifa | Buyruq |

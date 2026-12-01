@@ -35,8 +35,14 @@ class DebtorSerializer(serializers.Serializer):
     phone = serializers.CharField()
     region = serializers.CharField()
     balance = serializers.DecimalField(max_digits=14, decimal_places=2)
+    credit_limit = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    debt_due_date = serializers.DateField(allow_null=True)
+    telegram_linked = serializers.SerializerMethodField()
     last_payment_at = serializers.DateTimeField(allow_null=True)
     last_order_at = serializers.DateTimeField(allow_null=True)
+
+    def get_telegram_linked(self, customer) -> bool:
+        return customer.telegram_id is not None
 
 
 class DebtStatsSerializer(serializers.Serializer):
@@ -44,3 +50,5 @@ class DebtStatsSerializer(serializers.Serializer):
     debtors_count = serializers.IntegerField()
     total_advance = serializers.DecimalField(max_digits=20, decimal_places=2)
     advances_count = serializers.IntegerField()
+    overdue_debt = serializers.DecimalField(max_digits=20, decimal_places=2)
+    overdue_count = serializers.IntegerField()

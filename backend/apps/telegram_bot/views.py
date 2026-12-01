@@ -89,6 +89,7 @@ class WebhookView(APIView):
 class StaffTelegramPermission(IsActiveAccount):
     def has_permission(self, request, view) -> bool:
         return super().has_permission(request, view) and request.user.role in (
+            Role.SUPER_ADMIN,  # the platform owner links to receive payment receipts
             Role.SHOP_ADMIN,
             Role.AGENT,
             Role.DRIVER,
@@ -108,13 +109,16 @@ class TelegramLinkView(APIView):
                 "configured": is_configured() and bool(settings.TELEGRAM_BOT_USERNAME),
                 "bot_username": settings.TELEGRAM_BOT_USERNAME,
                 "bot_enabled": switch.bot_enabled(),
-                "shop_enabled": request.user.shop.telegram_enabled,
+                "shop_enabled": request.user.shop.telegram_enabled if request.user.shop_id else True,
             }
         )
 
     @extend_schema(request=None, responses={201: LinkSerializer})
     def post(self, request):
-        switch.require_enabled(request.user.shop, BusinessError)
+        if request.user.shop_id:
+            switch.require_enabled(request.user.shop, BusinessError)
+        elif not switch.bot_enabled():
+            raise BusinessError("bot_paused", switch.MSG_BOT_PAUSED, status_code=409)
         url, expires_at = links.create_staff_link(request.user, request)
         return Response({"url": url, "expires_at": expires_at}, status=status.HTTP_201_CREATED)
 

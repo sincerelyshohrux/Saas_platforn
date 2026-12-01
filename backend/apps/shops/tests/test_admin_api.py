@@ -99,7 +99,7 @@ class TestCreate:
         assert body["shop"]["region_display"] == "Samarqand viloyati"
         assert body["shop"]["admin"]["username"] == "baraka_admin"
         assert body["shop"]["admin"]["must_change_password"] is True
-        assert shop.plan_expires_at.isoformat() == "2026-11-23T04:00:00+00:00"
+        assert shop.plan_expires_at.isoformat() == "2026-12-09T04:00:00+00:00"
 
         admin = User.objects.get(username="baraka_admin")
         assert admin.role == "SHOP_ADMIN" and admin.shop_id == shop.id

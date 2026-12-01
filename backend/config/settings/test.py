@@ -28,3 +28,15 @@ TELEGRAM_BOT_TOKEN = "123456:TEST-TOKEN"
 TELEGRAM_BOT_USERNAME = "KarvonTestBot"
 TELEGRAM_WEBHOOK_SECRET = "test-webhook-secret"
 TELEGRAM_MINIAPP_URL = "https://miniapp.test/tma.html"
+
+# Tests never reach a real model (.env may point at the developer's local Ollama or a Claude key).
+ASSISTANT_PROVIDER = "none"
+ASSISTANT_API_KEY = ""
+
+# Tests never reach the real Instagram account; outgoing calls are captured by a fixture.
+INSTAGRAM_ACCOUNT_ID = ""
+INSTAGRAM_APP_SECRET = ""
+INSTAGRAM_ACCESS_TOKEN = ""
+INSTAGRAM_VERIFY_TOKEN = ""
+INSTAGRAM_KEYWORDS = "BOT,CRM,NASIYA,KARVON,SAYT"
+PUBLIC_SITE_URL = "https://karvon.test"

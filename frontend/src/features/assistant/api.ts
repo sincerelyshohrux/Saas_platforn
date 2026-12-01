@@ -111,7 +111,8 @@ export interface DraftCustomer {
   id: Uuid
   name: string
   phone: string
-  balance: Money
+  /** Shop admins only: agents never see customer balances. */
+  balance?: Money
 }
 
 export interface OrderDraft {

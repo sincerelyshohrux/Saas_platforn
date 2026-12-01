@@ -4,6 +4,25 @@
 **Asos:** mavjud Django API (`/api/v1/`), web dashboard, Telegram Mini App.
 **Bog'liq hujjat:** `docs/SECURITY_AUDIT.md`. Uning 1–3-bandlari ilova chiqishidan oldin tuzatiladi.
 
+**⏸ Ilova ishi to'xtatilgan (2026-11-18).** Birinchi mijozlar web va Telegram bot bilan ishlaydi; to'liq ilova keyinroq chiqariladi. Flutter kodi repodan olib chiqilgan va `~/Loyihalar/karvon-mobile` da saqlanadi (git'da emas; qaytganda repoga `mobile/` qilib qo'yiladi va CI'ga mobil job qaytariladi). Backend'dagi mobil API (B1, B5) repoda qoladi va testlari o'tadi. Pastdagi `mobile/...` yo'llari shu papkaga tegishli. Qayta boshlanganda: Android emulyatorda sinab ko'rilgan, iOS Xcode o'rnatilishini kutyapti, keyingi qadam 1-bosqichning qolgan qismi (pastda).
+
+**Holat (2026-11-18):**
+- Backend tomoni tayyor: B1 (mobil auth, qurilmalar, qayta ishlatilgan token aniqlanadi), B5 (`/app/version/`) va B6 (audit 1–3).
+- Flutter skeleti `mobile/` papkasida: login, sessiya, parolni almashtirish. Ishga tushirish uchun `mobile/README.md`ga qarang.
+- Android/iOS papkalari yaratilgan, bundle ID `uz.karvon.app`, platforma xavfsizligi sozlangan (`mobile/README.md`, 3-bo'lim).
+- 1-bosqich (agent), onlayn qismi tayyor:
+  - mijozlar ro'yxati, qidiruv, yangi mijoz;
+  - katalog: qidiruv, kategoriya, qoldiq;
+  - savat: narx va bonus serverda tekshiriladi;
+  - buyurtma berish: bir xil savat uchun bitta `Idempotency-Key`, shuning uchun qayta urinishda buyurtma ikki marta yaratilmaydi;
+  - buyurtmalarim va buyurtma tafsiloti.
+- 1-bosqichda qolgani: offline kesh (drift + SQLCipher), outbox va sync, GPS (B3, B4), mijoz qarzi (backend agentga balansni hozircha ko'rsatmaydi).
+- Qarorlar:
+  - bundle ID — `uz.karvon.app`;
+  - 1-versiya — agent uchun.
+  - Ilova do'kon admini, agent va haydovchi uchun to'liq bo'ladi (2026-11-18). Super admin web'da, mijozlar Telegram Mini App'da qoladi.
+  - Bitta hisob, bitta parol: web'ga qaysi login va parol bilan kirilsa, ilovaga ham shu bilan kiriladi. Parol web'da almashtirilsa ilovadagi sessiya tugaydi va yangi parol talab qilinadi (`TestSamePasswordAsWeb`).
+
 ## 1. Ilova kim uchun
 
 Bitta ilova, kirgan foydalanuvchining roliga qarab har xil ekranlar ochiladi:
@@ -12,11 +31,13 @@ Bitta ilova, kirgan foydalanuvchining roliga qarab har xil ekranlar ochiladi:
 |---|---|---|
 | **Agent** | Mijozlar, katalog, buyurtma olish (internetsiz ham), mijoz qarzi, kunlik natija, GPS | Kun bo'yi dalada, internet uzilib turadi |
 | **Haydovchi** | Reyslar, manzillar ro'yxati, xaritada yo'l, "yetib keldim / topshirdim / topshirolmadim", olingan pul, kassa topshirish, GPS | Rul ortida tez va katta tugmalar kerak |
-| **Do'kon egasi (lite)** | Yangi buyurtmalar (push), tasdiqlash, mijoz qarzlari, kunlik savdo, agentlar xaritada | Do'kondan tashqarida ham nazorat |
+| **Do'kon admini** | Kundalik ishlarning hammasi: yangi buyurtmalar (push), tasdiqlash, qarzlar va to'lov kiritish, tovar qoldig'i, kunlik savdo, agentlar xaritada | Do'kondan tashqarida ham nazorat |
+
+Do'kon admini uchun web'da qoladi: Excel import, katta hisobotlar, xodim qo'shish, sozlamalar. Ular katta ekranda qulayroq va xavfsizroq.
 
 **Birinchi versiyaga kirmaydi:**
 - **Mijozlar** Telegram Mini App'da qoladi. U allaqachon bor va o'rnatish talab qilmaydi.
-- **Super admin** web'da qoladi.
+- **Super admin** web'da qoladi: barcha do'konlarga kira oladigan hisob telefonda bo'lsa, telefon yo'qolganda xavf katta. Keyin kerak bo'lsa faqat ko'rish uchun panel qo'shiladi.
 
 ## 2. Texnologiyalar
 
@@ -188,7 +209,7 @@ features/orders/
 | **0. Tayyorgarlik** | Audit 1–3 tuzatish; backend B1, B5, B7; Flutter skeleti: flavor'lar, DI, router, dio, secure storage, drift+SQLCipher, design system, CI | Login va bo'sh, rolga qarab ochiladigan ekranlar barcha platformada ishlaydi |
 | **1. Agent** | Katalog va mijozlar (offline kesh), buyurtma yaratish (outbox + sync), mijoz qarzi, bugungi natija, GPS (B3, B4) | Agent internetsiz kun bo'yi ishlay oladi |
 | **2. Haydovchi** | Reyslar, manzillar, xarita va navigatsiyaga o'tish (Yandex/Google Maps deep link), arrive/deliver/fail, pul yozish, kassa topshirish, GPS | Haydovchi web'siz to'liq ishlaydi |
-| **3. Do'kon egasi lite** | Push (B2), buyurtmalar oqimi va tasdiqlash, qarzlar, kunlik statistika, agentlar xaritada | Egasi telefondan nazorat qiladi |
+| **3. Do'kon admini** | Push (B2), buyurtmalar oqimi va tasdiqlash, qarzlar va to'lov kiritish, tovar qoldig'i, kunlik statistika, agentlar xaritada | Admin kundalik ishni telefondan qiladi |
 | **4. Chiqarish** | Pentest (MASVS L1, ixtiyoriy L2), App Store va Play'ga topshirish, maxfiylik siyosati, joylashuv ruxsati asoslari, beta 2–3 do'konda | Do'konlarda haqiqiy ishlatish |
 
 **Har bosqich oxirida:** testlar yashil, xavfsizlik ro'yxati tekshirilgan, beta foydalanuvchidan fikr olingan.

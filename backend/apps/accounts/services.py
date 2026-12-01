@@ -18,6 +18,13 @@ from .tokens import issue_tokens
 
 def login(request, username: str, password: str) -> tuple[User, str, str]:
     """Authenticate with (username, IP) lockout. Returns (user, access, refresh)."""
+    user = authenticate_credentials(request, username, password)
+    access, refresh = issue_tokens(user)
+    return user, access, refresh
+
+
+def authenticate_credentials(request, username: str, password: str) -> User:
+    """Password check shared by web and mobile login: lockout, slowdown, audit, last seen."""
     ip = get_client_ip(request)
     if lockout.is_locked(username, ip):
         raise BusinessError(
@@ -46,8 +53,7 @@ def login(request, username: str, password: str) -> tuple[User, str, str]:
     lockout.register_success(username, ip)
     user = User.objects.select_related("shop").get(pk=user.pk)
     mark_seen(user)
-    access, refresh = issue_tokens(user)
-    return user, access, refresh
+    return user
 
 
 def mark_seen(user: User) -> None:

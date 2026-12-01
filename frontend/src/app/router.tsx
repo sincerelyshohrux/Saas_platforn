@@ -14,7 +14,13 @@ export const router = createBrowserRouter([
     // Shown while the first lazy route chunk loads.
     hydrateFallbackElement: <FullPageSpinner />,
     children: [
-      { index: true, element: <RootRedirect /> },
+      {
+        index: true,
+        lazy: async () => {
+          const { default: LandingPage } = await import('@/features/leads/pages/LandingPage')
+          return { element: <RootRedirect anonymous={<LandingPage />} /> }
+        },
+      },
       {
         path: 'login',
         lazy: async () => {
@@ -83,6 +89,14 @@ export const router = createBrowserRouter([
             lazy: async () => ({
               Component: (await import('@/features/billing/pages/PaymentRequestsPage')).default,
             }),
+          },
+          {
+            path: 'leads',
+            lazy: async () => ({ Component: (await import('@/features/leads/pages/LeadsPage')).default }),
+          },
+          {
+            path: 'posts',
+            lazy: async () => ({ Component: (await import('@/features/posts/pages/PostsPage')).default }),
           },
           {
             path: 'settings',

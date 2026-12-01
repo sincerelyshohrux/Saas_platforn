@@ -58,6 +58,14 @@ class Shop(TimeStampedModel):
     is_active = models.BooleanField(default=True)
     # Shop admin's own Telegram switch: off = no order alerts, no Mini App, no staff linking for this shop.
     telegram_enabled = models.BooleanField(default=True)
+    # Credit (nasiya) terms: a customer whose balance goes from settled to debt gets a payment due date
+    # this many days ahead; with reminders on, the bot reminds linked customers before and after it.
+    debt_term_days = models.PositiveSmallIntegerField(
+        default=14, validators=[MinValueValidator(1), MaxValueValidator(365)]
+    )
+    debt_reminders_enabled = models.BooleanField(default=False)
+    # Evening summary (sales, overdue credit, stock running out) to linked shop admins in Telegram.
+    daily_report_enabled = models.BooleanField(default=True)
     plan_expires_at = models.DateTimeField(null=True, blank=True, default=trial_expiry)
 
     class Meta:

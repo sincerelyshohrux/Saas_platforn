@@ -62,34 +62,37 @@ export function CustomerPicker({
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-muted">{t('orders.customer')}</span>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-field px-3 py-2">
-          <div className="min-w-0">
-            <p className="truncate font-medium" data-testid="picked-customer">
-              {selected.name}
-            </p>
-            <p className="text-xs text-faint">{formatPhone(selected.phone || null)}</p>
-          </div>
-          {balance !== undefined && (
-            <span
-              className={cn(
-                'text-right text-xs whitespace-nowrap',
-                sign > 0
-                  ? 'text-red-600 dark:text-red-400'
+          {/* Debt sits under the phone, not beside it: on a phone screen the row would overflow. */}
+          <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium" data-testid="picked-customer">
+                {selected.name}
+              </p>
+              <p className="text-xs text-faint">{formatPhone(selected.phone || null)}</p>
+            </div>
+            {balance !== undefined && (
+              <span
+                className={cn(
+                  'text-xs whitespace-nowrap sm:text-right',
+                  sign > 0
+                    ? 'text-red-600 dark:text-red-400'
+                    : sign < 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-muted',
+                )}
+              >
+                {sign > 0
+                  ? t('orders.customer_debt', { amount: formatMoney(balance) })
                   : sign < 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-muted',
-              )}
-            >
-              {sign > 0
-                ? t('orders.customer_debt', { amount: formatMoney(balance) })
-                : sign < 0
-                  ? t('orders.customer_advance', { amount: formatMoney(subtractMoney('0', balance)) })
-                  : t('customers.settled')}
-            </span>
-          )}
+                    ? t('orders.customer_advance', { amount: formatMoney(subtractMoney('0', balance)) })
+                    : t('customers.settled')}
+              </span>
+            )}
+          </div>
           {!disabled && (
             <button
               type="button"
-              className="text-xs text-brand-600 hover:underline"
+              className="shrink-0 text-xs text-brand-600 hover:underline"
               onClick={() => onSelect(null)}
             >
               {t('orders.change')}

@@ -84,3 +84,41 @@ class User(AbstractUser):
         self.token_version = models.F("token_version") + 1
         self.save(update_fields=["token_version", "updated_at"])
         self.refresh_from_db(fields=["token_version"])
+
+
+class DevicePlatform(models.TextChoices):
+    IOS = "ios", "iOS"
+    ANDROID = "android", "Android"
+
+
+class MobileDevice(models.Model):
+    """One installed copy of the mobile app signed in as a user.
+
+    Every mobile token carries the device row id ("dev") and its `generation` ("dgen"). Bumping the
+    generation (new login, logout, remote revoke, refresh-token reuse) kills the whole token family of
+    that device at once, while other devices and the web session stay signed in.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="mobile_devices")
+    device_id = models.UUIDField(help_text="Random id the app generates once per install.")
+    name = models.CharField(max_length=100, blank=True)
+    platform = models.CharField(max_length=10, choices=DevicePlatform.choices)
+    app_version = models.CharField(max_length=20, blank=True)
+    generation = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoke_reason = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "device_id"], name="mobile_device_user_device_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} / {self.name or self.device_id}"
+
+    @property
+    def is_active(self) -> bool:
+        return self.revoked_at is None

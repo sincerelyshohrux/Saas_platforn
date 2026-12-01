@@ -20,3 +20,9 @@ class UserSustainedThrottle(UserRateThrottle):
     """Every authenticated request: hourly cap (bulk scraping of the catalog or the customer base)."""
 
     scope = "user_sustained"
+
+
+class MobileRefreshThrottle(LoginIPThrottle):
+    """Per-IP cap on mobile token refresh (unauthenticated endpoint, so no per-user throttle applies)."""
+
+    scope = "mobile_refresh"

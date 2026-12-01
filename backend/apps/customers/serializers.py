@@ -1,5 +1,8 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
+from apps.core.money import MONEY_MAX
 from apps.core.phone import normalize_phone
 from apps.shops.models import Region
 
@@ -16,6 +19,8 @@ READ_FIELDS = [
     "location_accuracy",
     "telegram_username",
     "balance",
+    "credit_limit",
+    "debt_due_date",
     "last_order_at",
     "note",
     "is_active",
@@ -45,7 +50,11 @@ class AgentCustomerSerializer(CustomerSerializer):
     """Agents never see balances, notes or the ledger."""
 
     class Meta(CustomerSerializer.Meta):
-        fields = [f for f in CustomerSerializer.Meta.fields if f not in ("balance", "note")]
+        fields = [
+            f
+            for f in CustomerSerializer.Meta.fields
+            if f not in ("balance", "note", "credit_limit", "debt_due_date")
+        ]
         read_only_fields = fields
 
 
@@ -66,6 +75,16 @@ class CustomerWriteSerializer(serializers.Serializer):
     telegram_username = serializers.CharField(max_length=64, required=False, allow_blank=True)
     note = serializers.CharField(max_length=500, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+    # Shop admin only (dropped for agents in the view).
+    credit_limit = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        max_value=MONEY_MAX,
+        required=False,
+        allow_null=True,
+    )
+    debt_due_date = serializers.DateField(required=False, allow_null=True)
 
     def validate_name(self, value: str) -> str:
         value = " ".join(value.split())

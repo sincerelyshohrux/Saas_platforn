@@ -4,11 +4,13 @@ Every change writes an append-only DebtEntry in the same transaction while the c
 (SELECT … FOR UPDATE), so Customer.balance always equals the sum of the customer's entries.
 """
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import DecimalField, Max, Q, Sum
+from django.db.models import Count, DecimalField, Max, Q, Sum
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -16,6 +18,7 @@ from apps.audit.services import record
 from apps.core.errors import BusinessError
 from apps.core.money import q2
 from apps.customers.models import Customer
+from apps.shops.models import Shop
 
 from .models import KIND_SIGN, PAYMENT_KINDS, DebtEntry, DebtKind
 
@@ -49,8 +52,10 @@ def add_debt_entry(
     if value <= 0:
         raise ValidationError({"amount": ["Summa 0 dan katta bo'lishi kerak."]})
     signed = value * KIND_SIGN[kind]
+    old_balance = customer.balance
     customer.balance = q2(customer.balance + signed)
-    customer.save(update_fields=["balance", "updated_at"])
+    fields = ["balance", "updated_at", *_due_date_changes(customer, old_balance)]
+    customer.save(update_fields=fields)
     return DebtEntry.objects.create(
         shop_id=customer.shop_id,
         customer=customer,
@@ -62,6 +67,25 @@ def add_debt_entry(
         order_return=order_return,
         created_by=user,
     )
+
+
+def _due_date_changes(customer: Customer, old_balance: Decimal) -> list[str]:
+    """Keep the payment due date in step with the balance (changes `customer`, returns changed fields).
+
+    Settled → debt: due in shop.debt_term_days. Debt → settled (or advance): no due date, no reminders.
+    A debt that only grows or shrinks keeps its date, so an overdue customer stays overdue."""
+    if customer.balance > 0 and old_balance <= 0 and customer.debt_due_date is None:
+        term = Shop.objects.filter(pk=customer.shop_id).values_list("debt_term_days", flat=True).first()
+        customer.debt_due_date = timezone.localdate() + timedelta(days=term or 14)
+        customer.debt_reminded_on = None
+        return ["debt_due_date", "debt_reminded_on"]
+    if customer.balance <= 0 and (
+        customer.debt_due_date is not None or customer.debt_reminded_on is not None
+    ):
+        customer.debt_due_date = None
+        customer.debt_reminded_on = None
+        return ["debt_due_date", "debt_reminded_on"]
+    return []
 
 
 MANUAL_KINDS = {
@@ -118,15 +142,22 @@ def debtor_queryset(shop_id):
 def debt_stats(shop_id) -> dict:
     decimal = DecimalField(max_digits=20, decimal_places=2)
     customers = Customer.objects.filter(shop_id=shop_id)
+    overdue = Q(balance__gt=0, debt_due_date__lt=timezone.localdate())
     totals = customers.aggregate(
         total_debt=Coalesce(Sum("balance", filter=Q(balance__gt=0)), ZERO, output_field=decimal),
         total_advance=Coalesce(Sum("balance", filter=Q(balance__lt=0)), ZERO, output_field=decimal),
+        overdue_debt=Coalesce(Sum("balance", filter=overdue), ZERO, output_field=decimal),
+        debtors_count=Count("id", filter=Q(balance__gt=0)),
+        advances_count=Count("id", filter=Q(balance__lt=0)),
+        overdue_count=Count("id", filter=overdue),
     )
     return {
         "total_debt": totals["total_debt"],
-        "debtors_count": customers.filter(balance__gt=0).count(),
+        "debtors_count": totals["debtors_count"],
         "total_advance": -totals["total_advance"],
-        "advances_count": customers.filter(balance__lt=0).count(),
+        "advances_count": totals["advances_count"],
+        "overdue_debt": totals["overdue_debt"],
+        "overdue_count": totals["overdue_count"],
     }
 
 

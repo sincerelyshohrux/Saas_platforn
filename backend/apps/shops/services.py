@@ -17,7 +17,17 @@ from . import pricing
 from .models import PlatformPricing, Shop, SubscriptionPayment, SubscriptionPlan
 
 MAP_CACHE_KEY = "admin:shops:map"
-AUDITED_FIELDS = ("name", "phone", "region", "address", "latitude", "longitude")
+AUDITED_FIELDS = (
+    "name",
+    "phone",
+    "region",
+    "address",
+    "latitude",
+    "longitude",
+    "debt_term_days",
+    "debt_reminders_enabled",
+    "daily_report_enabled",
+)
 
 PERIODS = {
     SubscriptionPlan.MONTH_1: relativedelta(months=1),

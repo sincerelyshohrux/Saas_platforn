@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from drf_spectacular.utils import extend_schema
@@ -28,4 +29,24 @@ class HealthView(APIView):
         ok = db_ok and cache_ok
         return Response(
             {"status": "ok" if ok else "degraded", "db": db_ok, "cache": cache_ok}, status=200 if ok else 503
+        )
+
+
+class AppVersionView(APIView):
+    """Mobile app update policy: versions below `min_supported` must update before use."""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses={200: dict})
+    def get(self, request):
+        return Response(
+            {
+                "min_supported": settings.MOBILE_MIN_VERSION,
+                "latest": settings.MOBILE_LATEST_VERSION,
+                "store_url": {
+                    "ios": settings.MOBILE_STORE_URL_IOS,
+                    "android": settings.MOBILE_STORE_URL_ANDROID,
+                },
+            }
         )

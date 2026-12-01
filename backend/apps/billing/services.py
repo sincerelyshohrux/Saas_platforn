@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.audit.services import record
 from apps.core.errors import BusinessError
+from apps.core.roles import Role
 from apps.shops import pricing
 from apps.shops.models import PaymentMethod, PlatformPricing, Shop
 from apps.shops.services import extend_subscription, shop_admin_of
@@ -116,7 +117,32 @@ def submit_receipt(shop: Shop, pk, upload, note: str, actor: User, request=None)
         new={"reference": item.reference},
         request=request,
     )
+    _notify_owners(item)
     return item
+
+
+def _notify_owners(item: PaymentRequest) -> None:
+    """Tell every platform owner with a linked Telegram that a receipt is waiting for review."""
+    from apps.telegram_bot import switch
+    from apps.telegram_bot.language import chat_language
+    from apps.telegram_bot.tasks import send_message
+    from apps.telegram_bot.texts import money, text
+
+    if not switch.bot_enabled():
+        return
+    owners = User.objects.filter(
+        role=Role.SUPER_ADMIN, is_active=True, telegram_chat_id__isnull=False
+    ).values_list("telegram_chat_id", "language")
+    for chat_id, language in owners:
+        body = text(
+            chat_language(chat_id) or language,
+            "pay_submitted_owner",
+            shop=item.shop.name,
+            months=pricing.MONTHS[item.period],
+            amount=money(item.amount),
+            ref=item.reference,
+        )
+        transaction.on_commit(partial(send_message.delay, chat_id, body))
 
 
 @transaction.atomic

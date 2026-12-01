@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from apps.core.roles import Role
 
-from .models import Language, User
+from .models import DevicePlatform, Language, MobileDevice, User
 
 
 class LoginSerializer(serializers.Serializer):
@@ -65,3 +65,28 @@ class ProfileUpdateSerializer(serializers.Serializer):
 
     def validate_full_name(self, value: str) -> str:
         return " ".join(value.split())
+
+
+class MobileLoginSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150, trim_whitespace=True)
+    password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
+    device_id = serializers.UUIDField()
+    device_name = serializers.CharField(max_length=100, allow_blank=True, default="")
+    platform = serializers.ChoiceField(choices=DevicePlatform.choices)
+    app_version = serializers.RegexField(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$", max_length=20)
+
+
+class MobileRefreshSerializer(serializers.Serializer):
+    refresh = serializers.CharField(max_length=2000)
+
+
+class MobileDeviceSerializer(serializers.ModelSerializer):
+    is_current = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MobileDevice
+        fields = ["id", "name", "platform", "app_version", "created_at", "last_seen_at", "is_current"]
+        read_only_fields = fields
+
+    def get_is_current(self, obj) -> bool:
+        return str(obj.pk) == self.context.get("current_device_id")

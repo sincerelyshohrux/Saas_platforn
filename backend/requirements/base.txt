@@ -19,3 +19,4 @@ channels==4.3.2
 channels-redis==4.3.0
 segno==1.6.6
 certifi==2026.10.23
+sentry-sdk==2.77.0

@@ -211,14 +211,21 @@ class ShopSettingsSerializer(serializers.ModelSerializer):
             "latitude",
             "longitude",
             "plan_expires_at",
+            "debt_term_days",
+            "debt_reminders_enabled",
+            "daily_report_enabled",
         ]
         read_only_fields = fields
 
 
 class ShopSettingsUpdateSerializer(_ShopFieldsMixin):
-    """Shop admins may edit contact and location data; name and slug belong to the platform owner."""
+    """Shop admins may edit contact and location data and their credit terms; name and slug belong to
+    the platform owner."""
 
     name = None
+    debt_term_days = serializers.IntegerField(min_value=1, max_value=365, required=False)
+    debt_reminders_enabled = serializers.BooleanField(required=False)
+    daily_report_enabled = serializers.BooleanField(required=False)
 
 
 class GiftDaysSerializer(serializers.Serializer):

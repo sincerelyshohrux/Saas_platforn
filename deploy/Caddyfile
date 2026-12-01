@@ -20,6 +20,18 @@
 		-Server
 	}
 
+	# ------------------------------------------------------------------ Reels upload (owner only, bigger body)
+	# Listed before @backend so it wins; Django still checks the role and INSTAGRAM_VIDEO_MAX_BYTES.
+	@igupload path /api/v1/admin/instagram/posts /api/v1/admin/instagram/posts/
+	handle @igupload {
+		request_body {
+			max_size 105MB
+		}
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	# ------------------------------------------------------------------ API + WebSocket → Django
 	@backend path /api/* /ws/*
 	handle @backend {

@@ -30,7 +30,7 @@ def _user_for(token: str):
     from rest_framework_simplejwt.tokens import AccessToken
 
     from apps.accounts.models import User
-    from apps.core.authentication import TOKEN_VERSION_CLAIM
+    from apps.core.authentication import DEVICE_CLAIM, TOKEN_VERSION_CLAIM, device_token_is_current
     from apps.core.roles import Role
 
     try:
@@ -39,6 +39,9 @@ def _user_for(token: str):
         return None, CLOSE_UNAUTHORIZED, 0
     user = User.objects.select_related("shop").filter(pk=access.get("user_id")).first()
     if user is None or not user.is_active or access.get(TOKEN_VERSION_CLAIM) != user.token_version:
+        return None, CLOSE_UNAUTHORIZED, 0
+    device_id = access.get(DEVICE_CLAIM)
+    if device_id is not None and not device_token_is_current(user, device_id, access):
         return None, CLOSE_UNAUTHORIZED, 0
     if user.role != Role.SHOP_ADMIN or user.shop is None or not user.shop.is_active:
         return None, CLOSE_FORBIDDEN, 0

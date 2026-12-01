@@ -64,6 +64,8 @@ INSTALLED_APPS = [
     "apps.telegram_bot",
     "apps.billing",
     "apps.assistant",
+    "apps.leads",
+    "apps.instagram",
 ]
 
 MIDDLEWARE = [
@@ -182,7 +184,11 @@ REST_FRAMEWORK = {
         "user_burst": env("THROTTLE_USER_BURST", "300/min"),
         "user_sustained": env("THROTTLE_USER_SUSTAINED", "6000/hour"),
         "login_ip": "20/min",
+        # Public trial request form (landing page): per IP.
+        "lead_ip": env("THROTTLE_LEAD_IP", "10/hour"),
         "tma_auth": "30/min",
+        # Many agents can share one shop Wi-Fi IP; each refreshes about every 15 minutes.
+        "mobile_refresh": "120/min",
         "burst": "120/min",
         "assistant": "20/min",
     },
@@ -203,6 +209,15 @@ SIMPLE_JWT = {
     "USER_ID_CLAIM": "user_id",
 }
 
+# Mobile app (docs/MOBILE_PLAN.md): refresh tokens bound to a device, JSON instead of a cookie.
+MOBILE_REFRESH_TOKEN_LIFETIME = timedelta(days=30)
+MOBILE_IDLE_TIMEOUT = timedelta(days=14)  # a device not refreshed for this long must sign in again
+# Versions below MOBILE_MIN_VERSION must update before they can be used.
+MOBILE_MIN_VERSION = env("MOBILE_MIN_VERSION", "1.0.0")
+MOBILE_LATEST_VERSION = env("MOBILE_LATEST_VERSION", "1.0.0")
+MOBILE_STORE_URL_IOS = env("MOBILE_STORE_URL_IOS", "")
+MOBILE_STORE_URL_ANDROID = env("MOBILE_STORE_URL_ANDROID", "")
+
 # Refresh token cookie (dashboard). TMA tokens are returned in JSON instead.
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/v1/auth/"
@@ -222,6 +237,9 @@ SPECTACULAR_SETTINGS = {
         "StopStatusEnum": "apps.delivery.models.StopStatus",
         "FailureReasonEnum": "apps.delivery.models.FailureReason",
         "PaymentRequestStatusEnum": "apps.billing.models.RequestStatus",
+        "LeadStatusEnum": "apps.leads.models.LeadStatus",
+        "LeadSourceEnum": "apps.leads.models.LeadSource",
+        "OrderSourceEnum": "apps.orders.models.OrderSource",
         "AssistantIntentEnum": "apps.assistant.tools.QUICK_INTENTS",
     },
 }
@@ -265,12 +283,32 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.telegram_bot.tasks.subscription_reminders",
         "schedule": crontab(hour=9, minute=0),
     },
+    "telegram-debt-reminders": {
+        "task": "apps.telegram_bot.tasks.debt_reminders",
+        "schedule": crontab(hour=10, minute=0),
+    },
+    "telegram-daily-reports": {
+        "task": "apps.telegram_bot.tasks.daily_reports",
+        "schedule": crontab(hour=20, minute=0),
+    },
+    "instagram-weekly-report": {
+        "task": "apps.instagram.tasks.weekly_report",
+        "schedule": crontab(hour=9, minute=0, day_of_week=1),
+    },
+    "instagram-publish-posts": {
+        "task": "apps.instagram.tasks.publish_posts",
+        "schedule": 120,
+    },
+    "instagram-refresh-token": {
+        "task": "apps.instagram.tasks.refresh_token",
+        "schedule": crontab(hour=4, minute=0, day_of_week=0),
+    },
 }
 # Recompute statistics right after an order commits (dev/test, eager Celery). Production relies on beat.
 STATS_RECOMPUTE_ON_COMMIT = env("STATS_RECOMPUTE_ON_COMMIT", "0") == "1"
 
 # Business constants
-SHOP_TRIAL_DAYS = 14
+SHOP_TRIAL_DAYS = 30  # free trial for a new shop (one month)
 LOGIN_LOCKOUT_MAX_FAILURES = 5
 LOGIN_LOCKOUT_WINDOW_SECONDS = 15 * 60
 LOGIN_LOCKOUT_SECONDS = 15 * 60
@@ -313,12 +351,31 @@ TELEGRAM_MINIAPP_URL = env("TELEGRAM_MINIAPP_URL", "")
 TELEGRAM_INITDATA_MAX_AGE = 3600
 TELEGRAM_LINK_TTL_MINUTES = 15
 TELEGRAM_INVITE_TTL_DAYS = 7
+
+# Instagram automation for the platform's own account (Instagram API with Instagram Login).
+# Everything stays off until the account id, app secret and token are set. See docs/INSTAGRAM.md.
+INSTAGRAM_ACCOUNT_ID = env("INSTAGRAM_ACCOUNT_ID", "")
+INSTAGRAM_APP_SECRET = env("INSTAGRAM_APP_SECRET", "")
+INSTAGRAM_ACCESS_TOKEN = env("INSTAGRAM_ACCESS_TOKEN", "")
+INSTAGRAM_VERIFY_TOKEN = env("INSTAGRAM_VERIFY_TOKEN", "")
+INSTAGRAM_API_VERSION = env("INSTAGRAM_API_VERSION", "v24.0")
+# Comment words that start the automation (whole word, any case).
+INSTAGRAM_KEYWORDS = env("INSTAGRAM_KEYWORDS", "BOT,CRM,NASIYA,KARVON,SAYT")
+# Scheduled Reels: upload cap (Caddy allows a little more on that one endpoint, deploy/Caddyfile).
+INSTAGRAM_VIDEO_MAX_BYTES = int(env("INSTAGRAM_VIDEO_MAX_BYTES", str(100 * 1024 * 1024)))
+# The public site with the trial form (the link sent in the Direct message). Empty → the origin of
+# TELEGRAM_MINIAPP_URL (the same frontend serves both).
+PUBLIC_SITE_URL = env("PUBLIC_SITE_URL", "")
 TMA_ACCESS_LIFETIME_SECONDS = 15 * 60
 TMA_REFRESH_LIFETIME_SECONDS = 24 * 3600
 
-# AI assistant (Phase 10). Off until launch: "none" = quick questions only, free text answers 503.
+# AI assistant: "none" = quick questions only (free text 503); "anthropic" = Claude; "ollama" = local model.
 ASSISTANT_PROVIDER = env("ASSISTANT_PROVIDER", "none")
 ASSISTANT_API_KEY = env("ASSISTANT_API_KEY", "")
+ASSISTANT_MODEL = env("ASSISTANT_MODEL", "claude-opus-5-5")
+ASSISTANT_EFFORT = env("ASSISTANT_EFFORT", "medium")  # low | medium | high
+ASSISTANT_OLLAMA_URL = env("ASSISTANT_OLLAMA_URL", "http://localhost:11434")
+ASSISTANT_OLLAMA_MODEL = env("ASSISTANT_OLLAMA_MODEL", "qwen3:14b")
 
 # Receipt PDF fonts (TTF covering Uzbek Latin + Cyrillic); empty = auto-detect.
 RECEIPT_FONT_REGULAR = env("RECEIPT_FONT_REGULAR", "")

@@ -160,6 +160,9 @@ def _bot_call_later(method: str, payload: dict) -> None:
 def _link_staff(chat_id: int, lang: str, token: str, *, chosen: bool = False) -> None:
     row = links.consume_staff_token(token)
     user = row.user if row else None
+    if user is not None and user.is_active and user.role == Role.SUPER_ADMIN:
+        _link_owner(chat_id, lang if chosen else (user.language or lang), user)
+        return
     if user is None or not user.is_active or user.role not in STAFF_ROLES or not user.shop.is_active:
         reply(chat_id, text(lang, "link_invalid"))
         return
@@ -179,6 +182,14 @@ def _link_staff(chat_id: int, lang: str, token: str, *, chosen: bool = False) ->
         + "\n\n"
         + text(lang, hint),
     )
+
+
+def _link_owner(chat_id: int, lang: str, user: User) -> None:
+    User.objects.filter(telegram_chat_id=chat_id).exclude(pk=user.pk).update(telegram_chat_id=None)
+    user.telegram_chat_id = chat_id
+    user.save(update_fields=["telegram_chat_id", "updated_at"])
+    record("telegram.linked", user=user, obj=user)
+    reply(chat_id, text(lang, "owner_linked", name=user.full_name or user.username))
 
 
 def _location(chat_id: int, lang: str, message: dict, *, edited: bool, chosen: bool = False) -> None:

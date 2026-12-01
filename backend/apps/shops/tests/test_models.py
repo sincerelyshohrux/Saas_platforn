@@ -11,10 +11,10 @@ from apps.shops.tests.factories import ShopFactory
 pytestmark = pytest.mark.django_db
 
 
-def test_new_shop_gets_14_day_trial():
+def test_new_shop_gets_30_day_trial():
     with time_machine.travel("2026-11-09 10:00:00+05:00", tick=False):
         shop = ShopFactory()
-        assert shop.plan_expires_at == timezone.now() + timedelta(days=14)
+        assert shop.plan_expires_at == timezone.now() + timedelta(days=30)
         assert shop.is_subscription_active
 
 

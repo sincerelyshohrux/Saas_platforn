@@ -245,6 +245,124 @@ def send_order_receipt(order_id: str) -> None:
     send_receipt.delay(str(order.id), chat_id, chat_language(chat_id) or "uz", "customer")
 
 
+OVERDUE_EVERY_DAYS = 7  # an overdue debt is reminded once a week…
+OVERDUE_MAX_DAYS = 63  # …for nine weeks; after that the shop calls the customer itself
+
+
+def debt_reminder_kind(due, today) -> tuple[str, int] | None:
+    """Which reminder (if any) a debt due on `due` gets today: the day before, the day itself, then
+    weekly while overdue. Returns (text key, days overdue)."""
+    days = (due - today).days
+    if days == 1:
+        return "debt_reminder_tomorrow", 0
+    if days == 0:
+        return "debt_reminder_today", 0
+    late = -days
+    if 0 < late <= OVERDUE_MAX_DAYS and late % OVERDUE_EVERY_DAYS == 0:
+        return "debt_reminder_overdue", late
+    return None
+
+
+def debt_reminder_text(customer, key: str, late: int, lang: str) -> str:
+    shop = customer.shop
+    body = text(
+        lang,
+        key,
+        shop=shop.name,
+        amount=money(customer.balance),
+        date=customer.debt_due_date.strftime("%d.%m.%Y"),
+        days=late,
+    )
+    if shop.phone:
+        body += "\n" + text(lang, "debt_reminder_contact", phone=shop.phone)
+    return body
+
+
+@shared_task(ignore_result=True)
+def debt_reminders() -> int:
+    """Daily: linked customers of shops with reminders on get their debt and due date in Telegram.
+
+    One message per customer per day at most (`debt_reminded_on` is claimed with a conditional UPDATE,
+    so an overlapping run cannot send twice)."""
+    from django.db.models import Q
+
+    from apps.customers.models import Customer
+
+    if not bot_enabled():
+        return 0
+    today = timezone.localdate()
+    now = timezone.now()
+    customers = (
+        Customer.objects.filter(
+            Q(shop__plan_expires_at__isnull=True) | Q(shop__plan_expires_at__gt=now),
+            shop__is_active=True,
+            shop__telegram_enabled=True,
+            shop__debt_reminders_enabled=True,
+            is_active=True,
+            balance__gt=0,
+            telegram_id__isnull=False,
+            debt_due_date__range=(today - timedelta(days=OVERDUE_MAX_DAYS), today + timedelta(days=1)),
+        )
+        .exclude(debt_reminded_on=today)
+        .select_related("shop")
+        .order_by("pk")
+    )
+    sent = 0
+    for customer in customers.iterator(chunk_size=500):
+        reminder = debt_reminder_kind(customer.debt_due_date, today)
+        if reminder is None:
+            continue
+        claimed = (
+            Customer.objects.filter(pk=customer.pk, balance__gt=0)
+            .exclude(debt_reminded_on=today)
+            .update(debt_reminded_on=today)
+        )
+        if not claimed:
+            continue
+        key, late = reminder
+        lang = chat_language(customer.telegram_id) or "uz"
+        send_message.delay(customer.telegram_id, debt_reminder_text(customer, key, late, lang))
+        sent += 1
+    return sent
+
+
+@shared_task(ignore_result=True)
+def daily_reports() -> int:
+    """20:00 Tashkent: the end-of-day summary to linked admins of shops that keep it on.
+
+    Once per shop per day (cache claim), and nothing is sent on a day with nothing to say."""
+    from django.db.models import Q
+
+    from apps.shops.models import Shop
+
+    from . import daily_report
+
+    if not bot_enabled():
+        return 0
+    now = timezone.now()
+    today = tashkent_date(now)
+    shops = Shop.objects.filter(
+        Q(plan_expires_at__isnull=True) | Q(plan_expires_at__gt=now),
+        is_active=True,
+        telegram_enabled=True,
+        daily_report_enabled=True,
+    ).order_by("pk")
+    sent = 0
+    for shop in shops.iterator(chunk_size=200):
+        admins = list(_admins_with_chat(shop.id))
+        if not admins or not cache.add(f"tg:daily:{shop.id}:{today}", 1, 2 * 24 * 3600):
+            continue
+        report = daily_report.build(shop.id, today)
+        if report.is_empty:
+            continue
+        chosen = chat_languages(admin.telegram_chat_id for admin in admins)
+        for admin in admins:
+            lang = chosen.get(admin.telegram_chat_id) or admin.language
+            send_message.delay(admin.telegram_chat_id, daily_report.render(report, shop.name, lang))
+            sent += 1
+    return sent
+
+
 TRIP_STOPS_IN_MESSAGE = 20
 
 

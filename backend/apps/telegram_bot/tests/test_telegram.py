@@ -237,6 +237,17 @@ class TestStaffLink:
         shop_admin.refresh_from_db()
         assert shop_admin.telegram_chat_id is None
 
+    def test_owner_links_to_receive_receipts(self, auth_client, super_admin, tg_outbox, run_commit):
+        client = auth_client(super_admin)
+        assert client.get("/api/v1/telegram/link/").json()["shop_enabled"] is True
+        created = client.post("/api/v1/telegram/link/")
+        assert created.status_code == 201
+        token = token_from(created.json()["url"], "lnk_")
+        run_commit(handle_update, message(chat_id=5009, text=f"/start lnk_{token}"))
+        super_admin.refresh_from_db()
+        assert super_admin.telegram_chat_id == 5009
+        assert "cheki" in sent(tg_outbox)[-1]["text"]
+
     def test_driver_can_link_and_customer_cannot(self, auth_client, shop):
         driver = DriverFactory(shop=shop)
         assert auth_client(driver).post("/api/v1/telegram/link/").status_code == 201

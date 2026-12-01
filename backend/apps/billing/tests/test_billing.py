@@ -1,3 +1,4 @@
+import html
 import io
 from datetime import timedelta
 from decimal import Decimal as D
@@ -120,6 +121,34 @@ class TestShopFlow:
 
 
 class TestOwnerReview:
+    def test_owner_is_told_on_telegram_when_a_receipt_arrives(
+        self, auth_client, shop, shop_admin, super_admin, pricing, tg_outbox,
+        django_capture_on_commit_callbacks,
+    ):  # fmt: skip
+        super_admin.telegram_chat_id = 7070
+        super_admin.save()
+        client = auth_client(shop_admin)
+        with django_capture_on_commit_callbacks(execute=True):
+            create(client, period="3m")  # a fresh invoice alone tells nobody
+        assert [c for c in tg_outbox if c[0] == "sendMessage"] == []
+        item = PaymentRequest.objects.get(status=RequestStatus.PENDING)
+        with django_capture_on_commit_callbacks(execute=True):
+            submit(client, item.id)
+        messages = [c[1] for c in tg_outbox if c[0] == "sendMessage"]
+        assert len(messages) == 1 and messages[0]["chat_id"] == 7070
+        body = messages[0]["text"]
+        assert html.escape(shop.name) in body and "3 oylik" in body
+        assert "427 500" in body and item.reference in body
+
+    def test_owner_without_telegram_gets_nothing(
+        self, auth_client, shop_admin, super_admin, pricing, tg_outbox, django_capture_on_commit_callbacks
+    ):
+        client = auth_client(shop_admin)
+        item = create(client).json()
+        with django_capture_on_commit_callbacks(execute=True):
+            submit(client, item["id"])
+        assert [c for c in tg_outbox if c[0] == "sendMessage"] == []
+
     def test_approve_extends_once(self, auth_client, shop, shop_admin, super_admin, pricing, tg_outbox,
                                   django_capture_on_commit_callbacks):  # fmt: skip
         shop_admin.telegram_chat_id = 4242

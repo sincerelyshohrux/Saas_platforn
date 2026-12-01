@@ -135,6 +135,8 @@ class TestLists:
             "debtors_count": 2,
             "total_advance": "300.00",
             "advances_count": 1,
+            "overdue_debt": "0.00",
+            "overdue_count": 0,
         }
 
     def test_customer_ledger_and_summary(self, auth_client, shop_admin):

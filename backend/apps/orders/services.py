@@ -181,6 +181,37 @@ def _paid(value, total: Decimal) -> Decimal:
     return paid
 
 
+def _check_credit_limit(user, customer: Customer, balance_after: Decimal, allow_over: bool) -> None:
+    """Refuse an order that leaves the customer owing more than their credit limit.
+
+    Only a growing debt is checked (paying down an old debt is always fine). A shop admin may confirm
+    it with `allow_over_limit`; agents and Mini App customers cannot."""
+    limit = customer.credit_limit
+    if limit is None or balance_after <= limit or balance_after <= customer.balance:
+        return
+    if allow_over and user.role == Role.SHOP_ADMIN:
+        return
+    from .receipt import money
+
+    if user.role == Role.CUSTOMER:
+        message = "Nasiya limitingiz yetmaydi. Do'kon bilan bog'laning."
+    elif user.role == Role.SHOP_ADMIN:
+        message = (
+            f"Nasiya limiti oshadi: limit {money(limit)}, buyurtmadan keyin qarz {money(balance_after)}."
+        )
+    else:
+        message = (
+            f"Mijozning nasiya limiti ({money(limit)}) oshib ketadi. "
+            "To'lovni oshiring yoki admin bilan bog'laning."
+        )
+    raise BusinessError(
+        "credit_limit_exceeded",
+        message,
+        fields={"paid_amount": [message]},
+        status_code=409,
+    )
+
+
 def _active_customer(user, customer_id, *, lock: bool) -> Customer:
     if lock:
         customer = lock_customer(user.shop_id, customer_id)
@@ -221,6 +252,7 @@ def preview(user, items: list[dict], customer_id=None) -> dict:
         ],
         "total": cart.total,
         "customer_balance": customer.balance if customer else None,
+        "customer_credit_limit": customer.credit_limit if customer else None,
     }
 
 
@@ -303,6 +335,9 @@ def create_order(user, data: dict, request=None) -> Order:
     cart = _cart(user.shop_id, merged, products, lock=True)
     paid = _paid(data.get("paid_amount"), cart.total)
     _check_stock(products, cart.needs())
+    _check_credit_limit(
+        user, customer, customer.balance + cart.total - paid, bool(data.get("allow_over_limit"))
+    )
 
     # Queue the stats day BEFORE the counter lock so the hot counter row is never held while waiting.
     sale_day = tashkent_date(timezone.now())
@@ -442,6 +477,8 @@ def edit_order(user, order_id, data: dict, request=None) -> Order:
     for item in old_items:
         returning[item.product_id] = returning.get(item.product_id, ZERO) + item.quantity
     _check_stock(products, cart.needs(), returning)
+    balance_after = customer.balance - (order.total - order.paid_amount) + (cart.total - paid)
+    _check_credit_limit(user, customer, balance_after, bool(data.get("allow_over_limit")))
 
     note = f"Buyurtma #{order.number} o'zgartirildi"
     changes = [
@@ -452,6 +489,9 @@ def edit_order(user, order_id, data: dict, request=None) -> Order:
     _write_items(order, cart)
     bonus_services.commit_plan(cart.plan, user=user, request=request, order=order)
 
+    # The reversal below can pass through a zero balance, which clears the due date, and the new sale then
+    # sets a fresh one. An edit is not a new debt: a customer who still owes keeps the old date.
+    due_before, reminded_before = customer.debt_due_date, customer.debt_reminded_on
     if order.total > 0:
         add_debt_entry(customer, DebtKind.SALE_REVERSAL, order.total, user=user, note=note, order=order)
     if cart.total > 0:
@@ -461,6 +501,9 @@ def edit_order(user, order_id, data: dict, request=None) -> Order:
         add_debt_entry(customer, DebtKind.PAYMENT, delta, user=user, note=note, order=order)
     elif delta < 0:
         add_debt_entry(customer, DebtKind.REFUND, -delta, user=user, note=note, order=order)
+    if customer.balance > 0 and due_before is not None and customer.debt_due_date != due_before:
+        customer.debt_due_date, customer.debt_reminded_on = due_before, reminded_before
+        customer.save(update_fields=["debt_due_date", "debt_reminded_on", "updated_at"])
 
     old = {"total": order.total, "paid": order.paid_amount, "comment": order.comment, "items": old_snapshot}
     order.total = cart.total

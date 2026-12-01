@@ -18,6 +18,10 @@ case "${1:-help}" in
       value=$(grep -E "^${key}=" "$ENV_FILE" | cut -d= -f2- || true)
       [[ -n "$value" ]] || { echo "EMPTY: $key"; missing=1; }
     done
+    for key in PUBLIC_SITE_URL SENTRY_DSN; do   # recommended: the app runs without them
+      value=$(grep -E "^${key}=" "$ENV_FILE" | cut -d= -f2- || true)
+      [[ -n "$value" ]] || echo "RECOMMENDED: $key is empty (see .env.prod.example)"
+    done
     [[ -z "${missing:-}" ]] && echo "OK: required values are set" ;;
   up)         "${COMPOSE[@]}" up -d --build && "${COMPOSE[@]}" ps ;;
   down)       "${COMPOSE[@]}" down ;;
@@ -25,11 +29,14 @@ case "${1:-help}" in
   logs)       "${COMPOSE[@]}" logs -f --tail=200 "${@:2}" ;;
   update)     # pull the latest code and redeploy (migrations run automatically)
     git pull --ff-only && "${COMPOSE[@]}" up -d --build && docker image prune -f ;;
+  reload-web) # apply a changed deploy/Caddyfile: it is a single-file mount, and `git pull` replaces the
+              # file, so the running container keeps the old copy until it is recreated
+    "${COMPOSE[@]}" up -d --force-recreate --no-deps web && "${COMPOSE[@]}" exec web caddy validate --config /etc/caddy/Caddyfile ;;
   superadmin) "${COMPOSE[@]}" exec backend python manage.py createsuperuser ;;
   manage)     "${COMPOSE[@]}" exec backend python manage.py "${@:2}" ;;
   webhook)    "${COMPOSE[@]}" exec backend python manage.py telegram_bot set-webhook "https://$(domain)" ;;
   bot-info)   "${COMPOSE[@]}" exec backend python manage.py telegram_bot info ;;
   backup)     ./deploy/backup.sh ;;
   *)
-    echo "usage: $0 {check|up|down|ps|logs [service]|update|superadmin|manage <cmd>|webhook|bot-info|backup}" ;;
+    echo "usage: $0 {check|up|down|ps|logs [service]|update|reload-web|superadmin|manage <cmd>|webhook|bot-info|backup}" ;;
 esac

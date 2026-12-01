@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.core.authentication import TOKEN_VERSION_CLAIM
+from apps.core.authentication import DEVICE_CLAIM, TOKEN_VERSION_CLAIM
 from apps.core.throttles import LoginIPThrottle
 
 from . import services
@@ -62,6 +62,9 @@ class RefreshView(APIView):
         try:
             token = RefreshToken(raw)  # verifies signature, expiry and blacklist
         except TokenError:
+            return _invalid_session()
+        if token.get(DEVICE_CLAIM) is not None:
+            # A mobile token must go through /auth/mobile/refresh/ (device generation, reuse detection).
             return _invalid_session()
 
         with transaction.atomic():

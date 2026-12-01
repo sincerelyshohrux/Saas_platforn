@@ -3,6 +3,9 @@ from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidTok
 from rest_framework_simplejwt.settings import api_settings
 
 TOKEN_VERSION_CLAIM = "tv"
+# Mobile tokens only: the MobileDevice row id and its generation (see apps.accounts.models.MobileDevice).
+DEVICE_CLAIM = "dev"
+DEVICE_GENERATION_CLAIM = "dgen"
 
 
 class TenantJWTAuthentication(JWTAuthentication):
@@ -26,4 +29,19 @@ class TenantJWTAuthentication(JWTAuthentication):
             raise AuthenticationFailed("User is inactive", code="token_not_valid")
         if validated_token.get(TOKEN_VERSION_CLAIM) != user.token_version:
             raise AuthenticationFailed("Token has been revoked", code="token_not_valid")
+        device_id = validated_token.get(DEVICE_CLAIM)
+        if device_id is not None and not device_token_is_current(user, device_id, validated_token):
+            # Logged out, revoked from another device, or its refresh token was replayed.
+            raise AuthenticationFailed("Device session has ended", code="token_not_valid")
         return user
+
+
+def device_token_is_current(user, device_id, token) -> bool:
+    from apps.accounts.models import MobileDevice
+
+    return MobileDevice.objects.filter(
+        pk=device_id,
+        user=user,
+        generation=token.get(DEVICE_GENERATION_CLAIM),
+        revoked_at__isnull=True,
+    ).exists()

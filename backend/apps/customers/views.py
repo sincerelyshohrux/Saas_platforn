@@ -103,8 +103,10 @@ class CustomerViewSet(
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         if not self.is_admin:
-            data.pop("is_active", None)
-            data.pop("note", None)
+            for field in services.ADMIN_ONLY_FIELDS:
+                data.pop(field, None)
+        # A new customer has no debt yet: a due date would be meaningless.
+        data.pop("debt_due_date", None)
         customer = services.create_customer(request.user, data, request)
         return Response(self.get_serializer(customer).data, status=status.HTTP_201_CREATED)
 

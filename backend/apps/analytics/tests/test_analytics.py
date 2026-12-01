@@ -314,6 +314,8 @@ class TestPlatformApi:
     def test_overview(self, auth_client, super_admin, shop_admin):
         cache.clear()
         with time_machine.travel("2026-11-10 12:00:00+05:00", tick=False):
+            # The fixture's shop was created at the real date: move it into the travelled month.
+            type(shop_admin.shop).objects.filter(pk=shop_admin.shop_id).update(created_at=timezone.now())
             other = ShopFactory(name="Chorsu")
             DailyShopStat.objects.create(
                 shop=shop_admin.shop, date=date(2026, 11, 3), orders_count=2, revenue=D("300000")

@@ -316,10 +316,11 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
         </Alert>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-4">
           {!order && <OrderDraftBox onApply={applyDraft} />}
-          <section className="card flex flex-col gap-4 p-4 sm:p-5">
+          {/* z-10: the customer and product dropdowns must open above the cart card below. */}
+          <section className="card relative z-10 flex flex-col gap-4 p-4 sm:p-5">
             <CustomerPicker
               selected={customer}
               onSelect={setCustomer}
@@ -338,9 +339,10 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
             {rows.length === 0 ? (
               <p className="p-6 text-center text-sm text-faint">{t('orders.cart_empty')}</p>
             ) : (
+              // Phone: each line is a small card (name and ✕, then quantity, price and sum); sm+: a table.
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="table-head">
+                <table className="block w-full text-left text-sm sm:table sm:min-w-[640px]">
+                  <thead className="table-head hidden sm:table-header-group">
                     <tr>
                       <th className="px-4 py-3">{t('products.col_product')}</th>
                       <th className="w-32 px-4 py-3">{t('orders.quantity')}</th>
@@ -349,15 +351,19 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
                       <th className="w-10 px-2 py-3" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody className="block divide-y divide-line sm:table-row-group">
                     {rows.map((row, index) => {
                       const line = lines.get(row.productId)
                       const invalid = parseQuantityInput(row.quantity, row.unit) === null
                       const bonus = line && isPositiveQuantity(line.bonus_qty)
                       const short = line && isPositiveQuantity(line.shortage)
                       return (
-                        <tr key={row.productId} data-testid="cart-row">
-                          <td className="px-4 py-2">
+                        <tr
+                          key={row.productId}
+                          data-testid="cart-row"
+                          className="grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:table-row sm:p-0"
+                        >
+                          <td className="col-span-2 sm:px-4 sm:py-2">
                             <p className="font-medium">{row.name}</p>
                             <p className="text-xs text-faint">
                               {row.code}
@@ -381,7 +387,7 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-2">
+                          <td className="col-start-1 row-start-2 sm:px-4 sm:py-2">
                             <Input
                               aria-label={t('orders.quantity_for', { name: row.name })}
                               inputMode="decimal"
@@ -396,13 +402,14 @@ function OrderForm({ order }: { order: OrderDetail | null }) {
                               }
                             />
                           </td>
-                          <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                          <td className="col-start-2 row-start-2 min-w-0 truncate text-muted tabular-nums sm:px-4 sm:py-2 sm:text-right sm:text-fg">
+                            <span className="sm:hidden">× </span>
                             {formatMoney(row.price)}
                           </td>
-                          <td className="px-4 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                          <td className="col-start-3 row-start-2 text-right font-medium whitespace-nowrap tabular-nums sm:px-4 sm:py-2">
                             {line ? formatMoney(line.line_total) : '—'}
                           </td>
-                          <td className="px-2 py-2">
+                          <td className="col-start-3 row-start-1 self-start text-right sm:px-2 sm:py-2">
                             <Button
                               variant="ghost"
                               size="sm"
